@@ -11,7 +11,7 @@ import { lessons } from './data/lessons.js';
 import { pictureGames } from './data/picture-games.js';
 import { pastSentences } from './data/sentences.js';
 import { verbs } from './data/verbs.js';
-import { pointsHandler } from './lib/points.js';
+import { groupsHandler, pointsHandler } from './lib/points.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -71,8 +71,9 @@ export function createApp() {
 
   app.get('/api/picture-games', (req, res) => res.json(pictureGames));
 
-  // Puntos de la familia (nombre y puntos, en Redis)
+  // Puntos por grupo (nombre y puntos, en Redis) y administración de grupos
   app.post('/api/points', express.json({ limit: '2kb' }), pointsHandler);
+  app.post('/api/groups', express.json({ limit: '2kb' }), groupsHandler);
 
   // Cualquier otra ruta /api que no exista
   app.use('/api', (req, res) => res.status(404).json({ error: 'Ruta no encontrada' }));

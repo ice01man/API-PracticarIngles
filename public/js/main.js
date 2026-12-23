@@ -6,7 +6,7 @@ import { initPWA, onInstallChange } from './pwa.js';
 import { store } from './store.js';
 import { verbsHub, verbsList, regularHub, regularList } from './verbs.js';
 import { progressView } from './progress.js';
-import { familyView, initPoints } from './points.js';
+import { familyView, groupsView, initPoints } from './points.js';
 import { lessonsList, lessonView } from './lessons.js';
 import { bookView, unitView, bookGrammar, bookReading } from './book.js';
 import { picturesList, pictureGame } from './pictures.js';
@@ -55,7 +55,7 @@ function profilesView() {
         </fieldset>
         <button class="btn btn-primary btn-big" type="submit">¡Empezar!</button>
       </form>
-      <p class="center"><a class="btn btn-small" href="#/family">👨‍👩‍👧 Puntos de la familia</a></p>
+      <p class="center"><a class="btn btn-small" href="#/family">🏆 Puntos del grupo</a></p>
     </section>`);
 
   $$('[data-id]').forEach((b) => { b.onclick = () => { store.selectProfile(b.dataset.id); location.hash = '#/home'; }; });
@@ -113,7 +113,7 @@ async function homeView() {
 
       <p class="center muted">${kids ? '🦉 Tip: tocá 🔊 para escuchar cómo se dice.' : 'Tip: en las preguntas de opciones podés usar las teclas 1 a 4.'}</p>
       ${iosInstallHint()}
-      <p class="center"><a class="btn btn-small" href="#/family">👨‍👩‍👧 Puntos de la familia</a></p>
+      <p class="center"><a class="btn btn-small" href="#/family">🏆 Puntos del grupo</a></p>
       <p class="center"><button class="btn btn-small" id="switch-level">Cambiar a ${kids ? 'modo grandes' : 'modo chicos'}</button></p>
     </section>`);
 
@@ -126,6 +126,7 @@ const routes = [
   [/^#\/profiles$/, profilesView, false],
   [/^#\/home$/, homeView],
   [/^#\/family$/, familyView],
+  [/^#\/groups$/, groupsView],
   [/^#\/verbs$/, verbsHub],
   [/^#\/verbs\/list$/, verbsList],
   [/^#\/verbs\/progress$/, progressView],
@@ -146,7 +147,7 @@ async function router() {
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   const hash = location.hash || '#/home';
   const needsProfile = !store.current;
-  if (needsProfile && !['#/profiles', '#/family'].includes(hash)) { location.hash = '#/profiles'; return; }
+  if (needsProfile && !['#/profiles', '#/family', '#/groups'].includes(hash)) { location.hash = '#/profiles'; return; }
   const route = routes.find(([re]) => re.test(hash));
   if (!route) { location.hash = '#/home'; return; }
   const [re, view] = route;
