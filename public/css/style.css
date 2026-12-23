@@ -377,3 +377,27 @@ button.tile { font: inherit; }
 .clue { text-align: left; padding: 8px 12px; border: 2px solid var(--line); border-radius: 12px; background: #fff; cursor: pointer; }
 .clue.sel { border-color: var(--primary); }
 .clue.done { color: var(--good); background: var(--good-bg); cursor: default; }
+
+/* ---------- Seguimiento y lista por sonido ---------- */
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; }
+.tab { border: 2px solid var(--line); background: #fff; border-radius: 999px; padding: 8px 16px; font-weight: 800; cursor: pointer; }
+.tab.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.track-total { margin: 0 0 8px; }
+.track-total b { font-size: 1.6em; }
+.track-bar { display: flex; height: 14px; background: var(--line); border-radius: 999px; overflow: hidden; margin-bottom: 16px; }
+.track-done { background: var(--good); }
+.track-learning { background: var(--yellow); }
+.track-review { background: var(--bad); }
+.track-states { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.track-list, .sound-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 8px; }
+.track-row, .sound-verb { text-align: left; background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 10px 14px; cursor: pointer; }
+.track-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.track-row small, .sound-verb small { display: block; color: var(--muted); }
+.track-nums { text-align: right; white-space: nowrap; font-weight: 800; font-size: .85em; }
+.n-ok { color: var(--good); }
+.n-bad { color: var(--bad); }
+.track-row:hover, .sound-verb:hover { border-color: var(--primary); }
+.sound-rule { margin: -6px 0 12px; }
+.fc-sound { margin-top: 14px; padding: 4px 16px; border-radius: 999px; background: var(--ink); color: #fff; font-weight: 700; }
+.fc-sound b { font-size: 1.2em; }
+.fc-rule { margin-top: 8px; font-size: .8em; color: var(--muted); text-align: center; }

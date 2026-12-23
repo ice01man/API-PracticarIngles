@@ -36,7 +36,7 @@ const GROUPS_ADULT = [
 let allVerbs = null;
 let selectedGroup = null;
 
-async function loadVerbs() {
+export async function loadVerbs() {
   if (!allVerbs) {
     const { verbs } = await api('/api/verbs');
     allVerbs = verbs;
@@ -45,7 +45,7 @@ async function loadVerbs() {
 }
 
 // Verbos disponibles según el nivel del jugador.
-function levelPool(verbs) {
+export function levelPool(verbs) {
   if (!isKids()) return verbs;
   const byBase = new Map(verbs.map((v) => [v.base, v]));
   return KIDS_ORDER.map((b) => byBase.get(b)).filter(Boolean);
@@ -125,7 +125,7 @@ function distractors(verb, form, verbs) {
   return shuffle(out).slice(0, 3);
 }
 
-function verbQuestion(verb, kind, verbs) {
+export function verbQuestion(verb, kind, verbs) {
   const form = askParticiple() && Math.random() < 0.5 ? 'participle' : 'past';
   const right = verb[form];
   const kids = isKids();
@@ -217,7 +217,7 @@ export async function verbsHub() {
         <button class="tile" data-mode="smart"><span class="tile-emoji">🧠</span><b>Repaso inteligente</b><span>Te pregunta lo que más te cuesta</span></button>
       </div>
 
-      <p class="center"><a class="btn" href="#/verbs/list">📋 Ver la lista de verbos</a></p>
+      <p class="row wrap"><a class="btn btn-primary" href="#/verbs/progress">📊 Mi seguimiento</a><a class="btn" href="#/verbs/list">📋 Ver la lista de verbos</a></p>
       <p class="muted center">Grupo elegido: <b>${esc(sel.label)}</b> · ${sel.verbs.length} verbos</p>
     </section>`);
 
@@ -228,7 +228,7 @@ export async function verbsHub() {
 
 function startMode(mode, groupList, verbs, label) {
   const N = isKids() ? 8 : 10;
-  const pickN = () => shuffle(groupList).slice(0, Math.min(N, groupList.length));
+  const pickN = () => weakFirst(groupList, 'verbs').slice(0, Math.min(N, groupList.length));
   const back = '#/verbs';
 
   if (mode === 'cards') return flashcards(shuffle(groupList), label);
@@ -274,7 +274,15 @@ function startMode(mode, groupList, verbs, label) {
 }
 
 // Tarjetas: frente = infinitivo, dorso = pasado (y participio para grandes).
-function flashcards(list, label) {
+// En los regulares el dorso muestra también cómo suena la -ed.
+function flashcards(list, label, { back = '#/verbs', group = 'verbs' } = {}) {
+  const regular = group !== 'verbs';
+  const sayAll = (v) => (regular || isKids() ? `${v.base}, ${[v.past].flat()[0]}` : `${v.base}, ${v.past[0]}, ${v.participle[0]}`);
+  const pastText = (v) => [v.past].flat().join(' / ');
+  const leave = () => {
+    if (location.hash === back) window.dispatchEvent(new HashChangeEvent('hashchange'));
+    else location.hash = back;
+  };
   let i = 0;
   let known = 0;
   const kids = isKids();
@@ -284,15 +292,16 @@ function flashcards(list, label) {
       if (known === list.length) confetti();
       sfx.win();
       modal(kids ? '¡Terminaste las tarjetas! 🎉' : 'Fin de las tarjetas',
-        `<p>Sabías <b>${known}</b> de <b>${list.length}</b>.</p><p>Ahora probá “Elegí la correcta” para ganar estrellas.</p>`,
-        [{ label: 'Volver', primary: true, onClick: () => { location.hash = '#/verbs'; } }]);
+        `<p>Sabías <b>${known}</b> de <b>${list.length}</b>.</p><p>Ahora probá “${regular ? '¿Cómo suena?' : 'Elegí la correcta'}” para ganar estrellas.</p>`,
+        [{ label: 'Volver', primary: true, onClick: leave }]);
       return;
     }
     const v = list[i];
+    const sound = regular ? SOUNDS.find((s) => s.id === v.sound) : null;
     render(`
       <section class="quiz">
         <div class="quiz-head">
-          <a href="#/verbs" class="link-back">← Salir</a>
+          <a href="${back}" class="link-back" id="quit">← Salir</a>
           <h1 class="quiz-title">Tarjetas · ${esc(label)}</h1>
           <div class="counter">${i + 1} / ${list.length}</div>
         </div>
@@ -307,9 +316,10 @@ function flashcards(list, label) {
           <div class="face back">
             <div class="fc-forms">
               <div><small>Infinitivo</small><b>${esc(v.base)}</b></div>
-              <div><small>Pasado</small><b>${esc(v.past.join(' / '))}</b></div>
-              ${kids ? '' : `<div><small>Participio</small><b>${esc(v.participle.join(' / '))}</b></div>`}
+              <div><small>Pasado</small><b>${esc(pastText(v))}</b></div>
+              ${kids ? '' : `<div><small>Participio</small><b>${esc(regular ? v.past : v.participle.join(' / '))}</b></div>`}
             </div>
+            ${sound ? `<div class="fc-sound">${sound.emoji} Suena <b>${sound.label}</b></div><div class="fc-rule">${esc(sound.rule)}</div>` : ''}
             <div class="fc-es">${esc(v.es)}</div>
           </div>
         </button>
@@ -325,12 +335,13 @@ function flashcards(list, label) {
     const flip = () => {
       card.classList.toggle('flipped');
       $('#judge').hidden = false;
-      if (card.classList.contains('flipped')) speak(kids ? `${v.base}, ${v.past[0]}` : `${v.base}, ${v.past[0]}, ${v.participle[0]}`);
+      if (card.classList.contains('flipped')) speak(sayAll(v));
     };
     card.onclick = flip;
-    $('#say')?.addEventListener('click', () => speak(card.classList.contains('flipped') ? `${v.base}, ${v.past[0]}${kids ? '' : ', ' + v.participle[0]}` : v.base));
-    $('#yes').onclick = () => { store.recordVerb(v.base, true); known++; i++; sfx.ok(); show(); };
-    $('#no').onclick = () => { store.recordVerb(v.base, false); i++; show(); };
+    $('#say')?.addEventListener('click', () => speak(card.classList.contains('flipped') ? sayAll(v) : v.base));
+    $('#yes').onclick = () => { store.record(group, v.base, true); known++; i++; sfx.ok(); show(); };
+    $('#quit').onclick = (e) => { e.preventDefault(); leave(); };
+    $('#no').onclick = () => { store.record(group, v.base, false); i++; show(); };
     document.onkeydown = (e) => {
       if (e.code === 'Space' && document.activeElement === card) return; // el botón ya lo maneja
       if (e.code === 'Space') { e.preventDefault(); flip(); }
@@ -394,16 +405,83 @@ export async function verbsList() {
 
 // ---------- Verbos regulares ----------
 
-const SOUND_LABEL = { t: '/t/', d: '/d/', id: '/ɪd/' };
+export const SOUNDS = [
+  { id: 'id', label: '/ɪd/', emoji: '🥁', rule: 'El verbo termina en T o D. Se agrega una sílaba: want → wan-ted.' },
+  { id: 't', label: '/t/', emoji: '🤫', rule: 'Después de P, K, S, SH, CH o F. Suena una T cortita: help → "helpt".' },
+  { id: 'd', label: '/d/', emoji: '🐝', rule: 'En todos los demás. Suena una D suave: play → "pleid".' },
+];
+const SOUND_LABEL = Object.fromEntries(SOUNDS.map((s) => [s.id, s.label]));
+const SOUND_WHY = {
+  id: 'Termina en t o d → se agrega una sílaba: /ɪd/',
+  t: 'Termina en sonido “sordo” (p, k, s, sh, ch, f) → /t/',
+  d: 'Termina en sonido “sonoro” → /d/',
+};
+
+export async function loadRegular() {
+  return (await api('/api/verbs?type=regular')).verbs;
+}
+
+// Primero los que hay que repasar, después los menos practicados y al final los dominados.
+export function weakFirst(list, group) {
+  const order = { review: 0, new: 1, learning: 2, done: 3 };
+  return shuffle(list).sort((a, b) => order[store.status(group, a.base)] - order[store.status(group, b.base)]);
+}
+
+export function spellQuestion(v) {
+  return {
+    kind: isKids() ? 'choice' : 'input',
+    prompt: `Pasado de <b class="verb">${esc(v.base)}</b>`,
+    sub: esc(v.es),
+    options: [v.past, ...new Set([v.base + 'ed', v.base + 'd', regularPast(v.base), v.base.replace(/y$/, 'ied'), v.base + v.base.slice(-1) + 'ed'])].filter((o, i, a) => a.indexOf(o) === i && (i === 0 || o !== v.past)).slice(0, 4),
+    answers: [v.past],
+    speakPrompt: v.base,
+    speak: `${v.base}, ${v.past}`,
+    explain: `${esc(v.base)} → <b>${esc(v.past)}</b> · suena ${SOUND_LABEL[v.sound]}`,
+    onResult: (ok) => store.record('regular', v.base, ok),
+  };
+}
+
+export function soundQuestion(v) {
+  return {
+    kind: 'choice',
+    keepOrder: true,
+    prompt: `¿Cómo suena el final de <b class="verb">${esc(v.past)}</b>?`,
+    sub: 'Tocá 🔊 para escucharlo',
+    options: SOUNDS.map((s) => s.label),
+    answers: [SOUND_LABEL[v.sound]],
+    speakPrompt: v.past,
+    speak: v.past,
+    autoSpeak: true,
+    explain: SOUND_WHY[v.sound],
+    onResult: (ok) => store.record('sounds', v.base, ok),
+  };
+}
+
+// Al revés: dan el sonido y hay que encontrar el verbo.
+function findQuestion(v, verbs) {
+  const others = SOUNDS.filter((s) => s.id !== v.sound).map((s) => shuffle(verbs.filter((x) => x.sound === s.id))[0].past);
+  return {
+    kind: 'choice',
+    prompt: `¿Cuál termina con el sonido <b class="verb">${SOUND_LABEL[v.sound]}</b>?`,
+    sub: 'Decilos en voz alta',
+    options: [v.past, ...others],
+    answers: [v.past],
+    speak: v.past,
+    explain: `<b>${esc(v.past)}</b> (${esc(v.es)}). ${SOUND_WHY[v.sound]}`,
+    review: `Sonido ${SOUND_LABEL[v.sound]}`,
+    onResult: (ok) => store.record('sounds', v.base, ok),
+  };
+}
 
 export async function regularHub() {
-  const kids = isKids();
+  const verbs = await loadRegular();
+  const done = (group) => verbs.filter((v) => store.status(group, v.base) === 'done').length;
   render(`
     <section>
       <a href="#/home" class="link-back">← Inicio</a>
       <h1 class="page-title">Verbos regulares (-ed)</h1>
       <div class="card tips">
-        <h2>Recordá</h2>
+        <h2>¿Cómo se escribe?</h2>
         <ul>
           <li>La mayoría: <b>+ed</b> → work → worked</li>
           <li>Terminan en <b>e</b>: solo <b>+d</b> → live → lived</li>
@@ -411,57 +489,53 @@ export async function regularHub() {
           <li>Vocal + <b>y</b> → <b>+ed</b> → play → played</li>
           <li>Consonante-vocal-consonante: se duplica → stop → stopped</li>
         </ul>
-        ${kids ? '' : `
-        <h2>¿Cómo suena la -ed?</h2>
-        <ul>
-          <li><b>/ɪd/</b> si el verbo termina en sonido t o d → wanted, needed</li>
-          <li><b>/t/</b> después de p, k, s, sh, ch, f → helped, watched</li>
-          <li><b>/d/</b> en el resto → played, cleaned</li>
-        </ul>`}
+        <h2>¿Cómo suena?</h2>
+        <ul>${SOUNDS.map((s) => `<li><b>${s.label}</b> ${esc(s.rule)}</li>`).join('')}</ul>
       </div>
       <div class="tiles">
-        <button class="tile" id="spell"><span class="tile-emoji">✍️</span><b>Agregá la -ed</b><span>Escribí el pasado bien escrito</span></button>
-        <button class="tile" id="sound"><span class="tile-emoji">👂</span><b>¿Cómo suena?</b><span>/t/, /d/ o /ɪd/</span></button>
+        <a class="tile" href="#/regular/list"><span class="tile-emoji">🔊</span><b>Lista por sonido</b><span>Los ${verbs.length} verbos en /ɪd/, /t/ y /d/</span></a>
+        <button class="tile" id="cards"><span class="tile-emoji">🃏</span><b>Tarjetas con sonido</b><span>Pasado, participio y cómo suena</span></button>
+        <button class="tile" id="spell"><span class="tile-emoji">✍️</span><b>Agregá la -ed</b><span>${done('regular')} de ${verbs.length} dominados</span></button>
+        <button class="tile" id="sound"><span class="tile-emoji">👂</span><b>¿Cómo suena?</b><span>${done('sounds')} de ${verbs.length} dominados</span></button>
+        <button class="tile" id="find"><span class="tile-emoji">🎯</span><b>Encontrá el sonido</b><span>¿Cuál termina en /t/?</span></button>
+        <a class="tile" href="#/verbs/progress"><span class="tile-emoji">📊</span><b>Mi seguimiento</b><span>Qué sabés y qué falta repasar</span></a>
       </div>
     </section>`);
 
-  const { verbs } = await api('/api/verbs?type=regular');
+  const play = (title, group, build) => {
+    const go = () => runQuiz({ title, back: '#/regular', restart: go, questions: weakFirst(verbs, group).slice(0, 10).map(build) });
+    return go;
+  };
+  $('#cards').onclick = () => flashcards(weakFirst(verbs, 'sounds').slice(0, 15), 'Regulares', { back: '#/regular', group: 'sounds' });
+  $('#spell').onclick = play('Agregá la -ed', 'regular', spellQuestion);
+  $('#sound').onclick = play('¿Cómo suena?', 'sounds', soundQuestion);
+  $('#find').onclick = play('Encontrá el sonido', 'sounds', (v) => findQuestion(v, verbs));
+}
 
-  const spell = () => runQuiz({
-    title: 'Agregá la -ed',
-    back: '#/regular',
-    restart: spell,
-    questions: shuffle(verbs).slice(0, 10).map((v) => ({
-      kind: kids ? 'choice' : 'input',
-      prompt: `Pasado de <b class="verb">${esc(v.base)}</b>`,
-      sub: esc(v.es),
-      options: [v.past, ...new Set([v.base + 'ed', v.base + 'd', regularPast(v.base), v.base.replace(/y$/, 'ied'), v.base + v.base.slice(-1) + 'ed'])].filter((o, i, a) => a.indexOf(o) === i && (i === 0 || o !== v.past)).slice(0, 4),
-      answers: [v.past],
-      speakPrompt: v.base,
-      speak: `${v.base}, ${v.past}`,
-      explain: `${esc(v.base)} → <b>${esc(v.past)}</b>`,
-    })),
+// Lista agrupada por sonido, como la hoja de clase.
+export async function regularList() {
+  const verbs = await loadRegular();
+  const MARK = { done: '✅', learning: '🟡', review: '🔁', new: '' };
+  render(`
+    <section>
+      <a href="#/regular" class="link-back">← Verbos regulares</a>
+      <h1 class="page-title">Lista por sonido</h1>
+      <p class="lead">Tocá un verbo para escucharlo. El pasado y el participio son iguales.</p>
+      ${SOUNDS.map((s) => {
+        const list = verbs.filter((v) => v.sound === s.id);
+        return `
+        <h2 class="section-title">${s.emoji} Sonido ${s.label} <small class="muted">(${list.length} verbos)</small></h2>
+        <p class="muted sound-rule">${esc(s.rule)}</p>
+        <div class="sound-grid">
+          ${list.map((v) => `<button class="sound-verb" data-say="${esc(`${v.base}, ${v.past}`)}"><span lang="en">${esc(v.base)} → <b>${esc(v.past)}</b> ${MARK[store.status('sounds', v.base)]}</span><small>${esc(v.es)}</small></button>`).join('')}
+        </div>
+        <p class="row wrap"><button class="btn btn-primary" data-cards="${s.id}">🃏 Tarjetas ${s.label}</button>${canSpeak() ? `<button class="btn" data-all="${s.id}">🔊 Escuchar todos</button>` : ''}</p>`;
+      }).join('')}
+      <p class="muted">✅ sonido dominado · 🟡 practicando · 🔁 para repasar</p>
+    </section>`);
+  $$('[data-say]').forEach((b) => { b.onclick = () => speak(b.dataset.say); });
+  $$('[data-cards]').forEach((b) => {
+    b.onclick = () => flashcards(weakFirst(verbs.filter((v) => v.sound === b.dataset.cards), 'sounds'), `Sonido ${SOUND_LABEL[b.dataset.cards]}`, { back: '#/regular/list', group: 'sounds' });
   });
-
-  const sound = () => runQuiz({
-    title: '¿Cómo suena?',
-    back: '#/regular',
-    restart: sound,
-    questions: shuffle(verbs).slice(0, 10).map((v) => ({
-      kind: 'choice',
-      keepOrder: true,
-      prompt: `¿Cómo suena el final de <b class="verb">${esc(v.past)}</b>?`,
-      sub: 'Tocá 🔊 para escucharlo',
-      options: ['/t/', '/d/', '/ɪd/'],
-      answers: [SOUND_LABEL[v.sound]],
-      speakPrompt: v.past,
-      speak: v.past,
-      autoSpeak: true,
-      explain: v.sound === 'id' ? 'Termina en t o d → se agrega una sílaba: /ɪd/'
-        : v.sound === 't' ? 'Termina en sonido “sordo” (p, k, s, sh, ch, f) → /t/' : 'Termina en sonido “sonoro” → /d/',
-    })),
-  });
-
-  $('#spell').onclick = spell;
-  $('#sound').onclick = sound;
+  $$('[data-all]').forEach((b) => { b.onclick = () => speak(verbs.filter((v) => v.sound === b.dataset.all).map((v) => v.past).join('. ')); });
 }

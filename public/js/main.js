@@ -4,7 +4,8 @@
 import { $, $$, esc, render, renderTopbar, modal, api, isKids, iosInstallHint } from './ui.js';
 import { initPWA, onInstallChange } from './pwa.js';
 import { store } from './store.js';
-import { verbsHub, verbsList, regularHub } from './verbs.js';
+import { verbsHub, verbsList, regularHub, regularList } from './verbs.js';
+import { progressView } from './progress.js';
 import { lessonsList, lessonView } from './lessons.js';
 import { bookView, unitView, bookGrammar, bookReading } from './book.js';
 import { picturesList, pictureGame } from './pictures.js';
@@ -123,7 +124,9 @@ const routes = [
   [/^#\/home$/, homeView],
   [/^#\/verbs$/, verbsHub],
   [/^#\/verbs\/list$/, verbsList],
+  [/^#\/verbs\/progress$/, progressView],
   [/^#\/regular$/, regularHub],
+  [/^#\/regular\/list$/, regularList],
   [/^#\/lessons$/, lessonsList],
   [/^#\/lessons\/([\w-]+)$/, lessonView],
   [/^#\/book$/, bookView],

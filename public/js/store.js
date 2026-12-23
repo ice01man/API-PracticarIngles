@@ -76,13 +76,26 @@ export const store = {
 
   // Sistema de cajas (Leitner): si acertás sube de caja, si errás vuelve a la 1.
   // Caja 4 o más = verbo dominado.
-  recordVerb(base, correct) {
+  // Se lleva por separado: 'verbs' (irregulares), 'regular' (escribir la -ed) y 'sounds' (cómo suena la -ed).
+  record(group, base, correct) {
     const p = this.current;
     if (!p) return;
-    const v = p.verbs[base] || { box: 0, ok: 0, bad: 0 };
+    p[group] = p[group] || {};
+    const v = p[group][base] || { box: 0, ok: 0, bad: 0 };
     if (correct) { v.ok++; v.box = Math.min(5, v.box + 1); } else { v.bad++; v.box = 1; }
-    p.verbs[base] = v;
+    v.last = today();
+    p[group][base] = v;
     save();
+  },
+
+  recordVerb(base, correct) { this.record('verbs', base, correct); },
+
+  // Estado de un verbo: 'new' (sin ver), 'review' (falló la última vez), 'learning' o 'done' (dominado)
+  status(group, base) {
+    const v = this.current?.[group]?.[base];
+    if (!v || !v.box) return 'new';
+    if (v.box >= 4) return 'done';
+    return v.bad > 0 && v.box === 1 ? 'review' : 'learning';
   },
 
   verbBox(base) { return this.current?.verbs[base]?.box ?? 0; },

@@ -822,7 +822,7 @@ export const verbs = {
    "participle": [
     "known"
    ],
-   "es": "saber,, conocer",
+   "es": "saber, conocer",
    "kids": true,
    "emoji": "💡",
    "pattern": "ABC"
@@ -1766,7 +1766,7 @@ export const verbs = {
    "participle": [
     "taken"
    ],
-   "es": "tomar,, llevar",
+   "es": "tomar, llevar",
    "kids": true,
    "emoji": "📸",
    "pattern": "ABC"
@@ -2234,7 +2234,7 @@ export const verbs = {
   {
    "base": "use",
    "past": "used",
-   "sound": "t",
+   "sound": "d",
    "es": "usar"
   },
   {
