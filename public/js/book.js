@@ -24,6 +24,7 @@ const FACE_LABELS = ['Me cuesta', 'Más o menos', 'Me sale bien'];
 
 const wordKey = (n, w) => `${n}:${w.en}`;
 const box = (n, w) => store.word(wordKey(n, w))?.box ?? 0;
+const isPending = (n, w) => !!store.word(wordKey(n, w))?.pending;
 const activityId = (n, id) => `pu3-u${n}-${id}`;
 const getUnit = (n) => api(`/api/book/${n}`);
 const oneWord = (w) => /^[a-z]+$/.test(w.en);
@@ -85,7 +86,7 @@ export async function bookView() {
 
 function hardWords(book) {
   return book.units.flatMap((u) => u.words
-    .filter((w) => store.word(wordKey(u.n, w))?.bad && box(u.n, w) < LEARNED)
+    .filter((w) => isPending(u.n, w) || (store.word(wordKey(u.n, w))?.bad && box(u.n, w) < LEARNED))
     .map((w) => ({ u, w })));
 }
 
@@ -94,6 +95,7 @@ function hardWords(book) {
 export async function unitView(n) {
   const u = await getUnit(n);
   const learned = u.words.filter((w) => box(u.n, w) >= LEARNED).length;
+  const pending = u.words.filter((w) => isPending(u.n, w)).length;
   const diary = store.current.diary || {};
   const goals = [`Las palabras de la unidad`, ...u.grammar.map((g) => g.title), 'Leer el cuento'];
 
@@ -103,7 +105,7 @@ export async function unitView(n) {
       <h1 class="page-title">${u.emoji} <span lang="en">${esc(u.title)}</span></h1>
       <p class="lead">Unit ${u.n} · página ${u.page} del libro · ${esc(u.topic)}</p>
 
-      <h2 class="section-title">1. Palabras <small class="muted">(${learned} de ${u.words.length} aprendidas)</small></h2>
+      <h2 class="section-title">1. Palabras <small class="muted">(${learned} de ${u.words.length} aprendidas${pending ? ` · ${pending} para repasar` : ''})</small></h2>
       <div class="groups">
         ${[
           ['cards', '🃏 Tarjetas', 'Mirá y escuchá'],
@@ -164,8 +166,11 @@ export async function unitView(n) {
 
 // ---------- Palabras ----------
 
-// Primero las que menos sabe; entre iguales, al azar.
-const pickWords = (u, n = ROUND, list = u.words) => shuffle(list).sort((a, b) => box(u.n, a) - box(u.n, b)).slice(0, n);
+// Primero las pendientes, después las que menos sabe; entre iguales, al azar.
+const pickWords = (u, n = ROUND, list = u.words) => {
+  const order = (w) => (isPending(u.n, w) ? -1 : box(u.n, w));
+  return shuffle(list).sort((a, b) => order(a) - order(b)).slice(0, n);
+};
 
 function wordQuestion(u, w, kind) {
   const others = shuffle(u.words.filter((x) => x.en !== w.en)).slice(0, 3);
@@ -201,18 +206,19 @@ function startWords(u, game) {
   });
 }
 
-// Tarjetas: las que todavía no sabe vuelven al final del mazo.
+// Tarjetas: "Repasar después" manda la palabra al final del mazo y la deja pendiente para los juegos.
 function flashcards(u) {
   const back = `#/book/${u.n}`;
   const pile = pickWords(u);
   const total = pile.length;
+  const later = new Set();
   const leave = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
 
   const show = () => {
     if (!pile.length) {
       confetti();
       sfx.win();
-      modal('¡Terminaste las tarjetas! 🎉', '<p>Ahora probá un juego de palabras para ganar estrellas.</p>', [{ label: 'Volver', primary: true, onClick: leave }]);
+      modal('¡Terminaste las tarjetas! 🎉', `<p>${later.size ? `Quedaron <b>${later.size}</b> para repasar. Van a salir primero en los juegos.` : 'Ahora probá un juego de palabras para ganar estrellas.'}</p>`, [{ label: 'Volver', primary: true, onClick: leave }]);
       return;
     }
     const w = pile[0];
@@ -237,8 +243,8 @@ function flashcards(u) {
         </button>
         <div class="row wrap">
           ${canSpeak() ? '<button class="btn" id="say">🔊 Escuchar</button>' : ''}
-          <button class="btn" id="no">Todavía no</button>
-          <button class="btn btn-primary" id="yes">¡La sé!</button>
+          <button class="btn" id="no">🔁 Repasar después</button>
+          <button class="btn btn-primary" id="yes">Siguiente →</button>
         </div>
       </section>`);
     $('#quit').onclick = (e) => { e.preventDefault(); leave(); };
@@ -248,7 +254,7 @@ function flashcards(u) {
     };
     $('#say')?.addEventListener('click', () => speak($('#card').classList.contains('flipped') ? w.ex : w.en));
     $('#yes').onclick = () => { pile.shift(); show(); };
-    $('#no').onclick = () => { pile.push(pile.shift()); show(); };
+    $('#no').onclick = () => { later.add(w.en); store.markPending(wordKey(u.n, w)); pile.push(pile.shift()); show(); };
   };
   show();
 }

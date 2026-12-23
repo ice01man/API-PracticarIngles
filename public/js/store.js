@@ -93,8 +93,17 @@ export const store = {
     if (!p) return;
     p.words = p.words || {};
     const w = p.words[key] || { box: 0, ok: 0, bad: 0 };
-    if (correct) { w.ok++; w.box = Math.min(5, w.box + 1); } else { w.bad++; w.box = 1; }
+    if (correct) { w.ok++; w.box = Math.min(5, w.box + 1); w.pending = false; } else { w.bad++; w.box = 1; w.pending = true; }
     p.words[key] = w;
+    save();
+  },
+
+  // Marcada con "Repasar después" en las tarjetas: queda pendiente hasta que la acierte en un juego.
+  markPending(key) {
+    const p = this.current;
+    if (!p) return;
+    p.words = p.words || {};
+    p.words[key] = { ...(p.words[key] || { box: 0, ok: 0, bad: 0 }), pending: true };
     save();
   },
 
