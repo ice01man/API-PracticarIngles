@@ -34,6 +34,7 @@ export const store = {
       avatar,
       level, // 'kids' | 'adult'
       stars: 0,
+      unsent: 0, // estrellas que todavía no se mandaron a la base
       streak: 0,
       lastDay: null,
       verbs: {}, // base -> { box, ok, bad }
@@ -64,6 +65,7 @@ export const store = {
   addStars(n) {
     const p = this.current;
     if (!p) return;
+    p.unsent = (p.unsent ?? p.stars) + n;
     p.stars += n;
     const t = today();
     if (p.lastDay !== t) {
@@ -71,6 +73,37 @@ export const store = {
       p.streak = p.lastDay === yesterday ? p.streak + 1 : 1;
       p.lastDay = t;
     }
+    save();
+    window.dispatchEvent(new Event('stars'));
+  },
+
+  // ---------- Puntos de la familia (ver points.js) ----------
+  get familyCode() { return state.familyCode || null; },
+  setFamilyCode(code) { state.familyCode = code; save(); },
+
+  // Próximo envío de un jugador. Queda anotado hasta confirmarse: si se corta, se repite con el mismo id.
+  takeUnsent(id) {
+    const p = state.profiles.find((x) => x.id === id);
+    if (!p) return null;
+    if (!p.sending) {
+      const pending = p.unsent ?? p.stars;
+      if (!pending) return null;
+      const add = Math.min(pending, 5000);
+      p.sending = { id: this.newId(), add };
+      p.unsent = pending - add;
+      save();
+    }
+    return { ...p.sending, name: p.name };
+  },
+
+  confirmSent(id) {
+    const p = state.profiles.find((x) => x.id === id);
+    if (p) { delete p.sending; save(); }
+  },
+
+  // El total de la base más lo que se ganó mientras tanto. Nunca baja los puntos del dispositivo.
+  applyTotals(totalOf) {
+    state.profiles.forEach((p) => { p.stars = Math.max(p.stars, totalOf(p.name) + (p.unsent ?? 0) + (p.sending?.add ?? 0)); });
     save();
   },
 

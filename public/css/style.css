@@ -401,3 +401,10 @@ button.tile { font: inherit; }
 .fc-sound { margin-top: 14px; padding: 4px 16px; border-radius: 999px; background: var(--ink); color: #fff; font-weight: 700; }
 .fc-sound b { font-size: 1.2em; }
 .fc-rule { margin-top: 8px; font-size: .8em; color: var(--muted); text-align: center; }
+
+/* ---------- Puntos de la familia ---------- */
+.family-label { display: block; font-weight: 800; }
+.family-label input { display: block; margin: 8px auto 0; }
+.family-row { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; font-size: 1.2em; border-top: 1px solid var(--line); }
+.family-row:first-child { border-top: 0; }
+.family-name { text-transform: capitalize; font-weight: 700; }

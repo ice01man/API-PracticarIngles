@@ -1,7 +1,7 @@
 // sw.js — Service worker: permite instalar la app y usarla sin conexión.
 // Cuando cambies archivos de la app, subí el número de VERSION para que se actualice.
 
-const VERSION = 'v4';
+const VERSION = 'v5';
 const CACHE = `english-practice-${VERSION}`;
 
 // Archivos de la app
@@ -23,6 +23,7 @@ const SHELL = [
   '/js/crossword.js',
   '/js/pictures.js',
   '/js/pwa.js',
+  '/js/points.js',
   '/icons/icon.svg',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
