@@ -9,6 +9,7 @@
 //   options:   opciones (choice) o palabras (order)
 //   answers:   respuestas válidas (lista)
 //   show:      cómo mostrar la respuesta correcta si se equivoca (opcional)
+//   passage:   lista de párrafos para leer arriba de la pregunta (opcional)
 //   speakPrompt: texto para el botón 🔊 antes de responder (no debe revelar la respuesta)
 //   speak:     texto en inglés que se escucha después de responder (opcional)
 //   explain:   explicación corta después de responder (opcional)
@@ -64,10 +65,9 @@ export function runQuiz(config) {
         ${opts.map((o, i) => `<button class="option" data-value="${esc(o)}"><span class="key">${i + 1}</span>${esc(o)}</button>`).join('')}
       </div>`;
     } else if (q.kind === 'input') {
-      const len = q.answers[0].length;
       body = `
         <form class="answer-form" id="answer-form" autocomplete="off">
-          ${isKids() && q.letterHint !== false ? `<div class="letters" id="letters">${'_ '.repeat(len).trim()}</div>` : ''}
+          ${isKids() && q.letterHint !== false ? `<div class="letters" id="letters">${[...q.answers[0]].map((ch) => (ch === ' ' ? '\u00a0' : '_')).join(' ')}</div>` : ''}
           <input id="answer" class="answer-input" type="text" inputmode="text" autocapitalize="off" spellcheck="false"
                  placeholder="Escribí acá…" aria-label="Tu respuesta" />
           <div class="row">
@@ -88,6 +88,7 @@ export function runQuiz(config) {
       <section class="quiz">
         ${header()}
         <div class="card question-card">
+          ${q.passage ? `<div class="q-passage" lang="en">${q.passage.map((t) => `<p>${esc(t)}</p>`).join('')}</div>` : ''}
           ${q.image ? `<img class="q-image" src="${esc(q.image)}" alt="">` : ''}
           ${q.emoji ? `<div class="q-emoji" aria-hidden="true">${q.emoji}</div>` : ''}
           <div class="q-prompt">${q.prompt} ${speakBtn}</div>
@@ -130,7 +131,7 @@ export function runQuiz(config) {
       const letters = $('#letters');
       if (!letters) return;
       const target = q.answers[0];
-      letters.textContent = [...target].map((ch, i) => (input.value[i]?.toLowerCase() === ch.toLowerCase() ? ch : '_')).join(' ');
+      letters.textContent = [...target].map((ch, i) => (input.value[i]?.toLowerCase() === ch.toLowerCase() ? ch : ch === ' ' ? '\u00a0' : '_')).join(' ');
     };
     $('#hint').onclick = () => {
       hintLevel = Math.min(hintLevel + 1, q.answers[0].length - 1);
@@ -248,12 +249,18 @@ export function runQuiz(config) {
           <div class="row wrap">
             ${mistakes.length && !timed ? '<button class="btn btn-primary" id="redo-mistakes">Repasar errores</button>' : ''}
             <button class="btn ${mistakes.length && !timed ? '' : 'btn-primary'}" id="again">Jugar otra vez</button>
-            <a class="btn" href="${back}">Volver</a>
+            <a class="btn" href="${back}" id="go-back">Volver</a>
           </div>
         </div>
       </section>`);
+    // Si la pantalla anterior tiene la misma dirección, el link solo no alcanza para volver
+    $('#go-back').onclick = (e) => {
+      if (location.hash !== back) return;
+      e.preventDefault();
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    };
     $('#again').onclick = () => (config.restart ? config.restart() : runQuiz(config));
-    $('#redo-mistakes')?.addEventListener('click', () => runQuiz({ ...config, questions: mistakes, next: undefined, timed: 0, title: `${title} · errores`, restart: null }));
+    $('#redo-mistakes')?.addEventListener('click', () => runQuiz({ ...config, questions: mistakes, onFinish: undefined, next: undefined, timed: 0, title: `${title} · errores`, restart: null }));
   }
 
   if (timed) {

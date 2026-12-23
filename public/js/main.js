@@ -6,6 +6,7 @@ import { initPWA, onInstallChange } from './pwa.js';
 import { store } from './store.js';
 import { verbsHub, verbsList, regularHub } from './verbs.js';
 import { lessonsList, lessonView } from './lessons.js';
+import { bookView, unitView, bookGrammar, bookReading } from './book.js';
 import { picturesList, pictureGame } from './pictures.js';
 
 const AVATARS = ['🦊', '🐼', '🦁', '🐸', '🐙', '🦄', '🐯', '🐧', '🚀', '⚽', '🎸', '😎'];
@@ -100,6 +101,7 @@ async function homeView() {
       </div>
 
       <div class="tiles big">
+        <a class="tile tile-book" href="#/book"><span class="tile-emoji">📕</span><b>Mi libro</b><span>Power Up 3, unidad por unidad: palabras, gramática, actividades y lecturas</span></a>
         <a class="tile tile-verbs" href="#/verbs"><span class="tile-emoji">🦸</span><b>Verbos irregulares</b><span>go → went, eat → ate…</span></a>
         <a class="tile tile-regular" href="#/regular"><span class="tile-emoji">✍️</span><b>Verbos regulares</b><span>play → played · ¿cómo suena?</span></a>
         <a class="tile tile-lessons" href="#/lessons"><span class="tile-emoji">📚</span><b>Lecciones de clase</b><span>was/were, comparatives, can…</span></a>
@@ -124,6 +126,10 @@ const routes = [
   [/^#\/regular$/, regularHub],
   [/^#\/lessons$/, lessonsList],
   [/^#\/lessons\/([\w-]+)$/, lessonView],
+  [/^#\/book$/, bookView],
+  [/^#\/book\/(\d)$/, unitView],
+  [/^#\/book\/(\d)\/grammar\/(\d)$/, bookGrammar],
+  [/^#\/book\/(\d)\/reading$/, bookReading],
   [/^#\/pictures$/, picturesList],
   [/^#\/pictures\/([\w-]+)$/, pictureGame],
 ];

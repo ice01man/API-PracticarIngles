@@ -87,6 +87,27 @@ export const store = {
 
   verbBox(base) { return this.current?.verbs[base]?.box ?? 0; },
 
+  // Palabras de "Mi libro": mismas cajas que los verbos. Caja 3 o más = palabra aprendida.
+  recordWord(key, correct) {
+    const p = this.current;
+    if (!p) return;
+    p.words = p.words || {};
+    const w = p.words[key] || { box: 0, ok: 0, bad: 0 };
+    if (correct) { w.ok++; w.box = Math.min(5, w.box + 1); } else { w.bad++; w.box = 1; }
+    p.words[key] = w;
+    save();
+  },
+
+  word(key) { return this.current?.words?.[key] || null; },
+
+  // Diario: cómo se sintió con cada tema (0 difícil, 1 más o menos, 2 fácil)
+  setDiary(key, value) {
+    const p = this.current;
+    if (!p) return;
+    p.diary = { ...p.diary, [key]: value };
+    save();
+  },
+
   recordLesson(id, percent) {
     const p = this.current;
     if (!p) return;

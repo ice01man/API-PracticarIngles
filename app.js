@@ -6,6 +6,7 @@
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { book } from './data/book.js';
 import { lessons } from './data/lessons.js';
 import { pictureGames } from './data/picture-games.js';
 import { pastSentences } from './data/sentences.js';
@@ -49,6 +50,22 @@ export function createApp() {
     const lesson = lessons.find((l) => l.id === req.params.id);
     if (!lesson) return res.status(404).json({ error: 'Lección no encontrada' });
     res.json(lesson);
+  });
+
+  // Mi libro: lista de unidades (con palabras) y detalle de cada una
+  app.get('/api/book', (req, res) => {
+    res.json({
+      title: book.title,
+      units: book.units.map(({ n, page, emoji, title, topic, words, grammar, reading, testId }) => ({
+        n, page, emoji, title, topic, words, testId, readingId: reading.id, grammarIds: grammar.map((g) => g.id),
+      })),
+    });
+  });
+
+  app.get('/api/book/:n', (req, res) => {
+    const unit = book.units.find((u) => String(u.n) === req.params.n);
+    if (!unit) return res.status(404).json({ error: 'Unidad no encontrada' });
+    res.json(unit);
   });
 
   app.get('/api/picture-games', (req, res) => res.json(pictureGames));

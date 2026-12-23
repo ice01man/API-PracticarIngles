@@ -1,7 +1,7 @@
 // sw.js — Service worker: permite instalar la app y usarla sin conexión.
 // Cuando cambies archivos de la app, subí el número de VERSION para que se actualice.
 
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = `english-practice-${VERSION}`;
 
 // Archivos de la app
@@ -18,6 +18,8 @@ const SHELL = [
   '/js/quiz.js',
   '/js/verbs.js',
   '/js/lessons.js',
+  '/js/book.js',
+  '/js/crossword.js',
   '/js/pictures.js',
   '/js/pwa.js',
   '/icons/icon.svg',
@@ -77,6 +79,7 @@ const API = [
   '/api/sentences',
   '/api/lessons',
   '/api/picture-games',
+  '/api/book',
 ];
 
 self.addEventListener('install', (event) => {
@@ -85,7 +88,8 @@ self.addEventListener('install', (event) => {
     await cache.addAll([...SHELL, ...API]);
     // Las imágenes y cada lección se guardan "de a una" para que un error no frene la instalación
     const lessons = await fetch('/api/lessons').then((r) => r.json()).catch(() => []);
-    const extra = [...IMAGES, ...lessons.map((l) => `/api/lessons/${l.id}`)];
+    const units = await fetch('/api/book').then((r) => r.json()).then((b) => b.units).catch(() => []);
+    const extra = [...IMAGES, ...units.map((u) => `/api/book/${u.n}`), ...lessons.map((l) => `/api/lessons/${l.id}`)];
     await Promise.all(extra.map((url) => cache.add(url).catch(() => null)));
     await self.skipWaiting();
   })());

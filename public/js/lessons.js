@@ -43,7 +43,7 @@ export async function lessonView(id) {
   $('#start').onclick = () => startLesson(lesson);
 }
 
-function toQuestion(ex) {
+export function toQuestion(ex) {
   if (ex.type === 'choice') {
     return { kind: 'choice', prompt: esc(ex.q).replace('___', '<span class="blank">_____</span>'), options: ex.options, answers: [ex.answer], explain: ex.tip ? `💡 ${esc(ex.tip)}` : '', speak: ex.q.replace('___', ex.answer), review: esc(ex.q) };
   }
