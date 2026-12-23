@@ -6,7 +6,7 @@ import { initPWA, onInstallChange } from './pwa.js';
 import { store } from './store.js';
 import { verbsHub, verbsList, regularHub, regularList } from './verbs.js';
 import { progressView } from './progress.js';
-import { familyView, groupsView, initPoints } from './points.js';
+import { familyView, adminView, initPoints } from './points.js';
 import { lessonsList, lessonView } from './lessons.js';
 import { bookView, unitView, bookGrammar, bookReading } from './book.js';
 import { picturesList, pictureGame } from './pictures.js';
@@ -126,7 +126,7 @@ const routes = [
   [/^#\/profiles$/, profilesView, false],
   [/^#\/home$/, homeView],
   [/^#\/family$/, familyView],
-  [/^#\/groups$/, groupsView],
+  [/^#\/admin$/, adminView],
   [/^#\/verbs$/, verbsHub],
   [/^#\/verbs\/list$/, verbsList],
   [/^#\/verbs\/progress$/, progressView],
@@ -147,7 +147,7 @@ async function router() {
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   const hash = location.hash || '#/home';
   const needsProfile = !store.current;
-  if (needsProfile && !['#/profiles', '#/family', '#/groups'].includes(hash)) { location.hash = '#/profiles'; return; }
+  if (needsProfile && !['#/profiles', '#/family', '#/admin'].includes(hash)) { location.hash = '#/profiles'; return; }
   const route = routes.find(([re]) => re.test(hash));
   if (!route) { location.hash = '#/home'; return; }
   const [re, view] = route;

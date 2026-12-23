@@ -1,7 +1,7 @@
 // sw.js — Service worker: permite instalar la app y usarla sin conexión.
 // Cuando cambies archivos de la app, subí el número de VERSION para que se actualice.
 
-const VERSION = 'v6';
+const VERSION = 'v8';
 const CACHE = `english-practice-${VERSION}`;
 
 // Archivos de la app

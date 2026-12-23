@@ -14,7 +14,7 @@ const MESSAGES = {
 };
 
 let status = '';
-let family = null; // { group, owner, points: { nombre: puntos } }
+let family = null; // { group, points: { nombre: puntos } }
 let running = null;
 let again = false;
 let timer = null;
@@ -72,6 +72,14 @@ export function initPoints() {
 }
 
 const MEDALS = ['🥇', '🥈', '🥉'];
+const sorted = (points) => Object.entries(points || {}).sort((a, b) => b[1] - a[1]);
+
+function ranking(list, me = '') {
+  return list.map(([name, points]) => {
+    const place = list.findIndex((x) => x[1] === points); // con empate, mismo puesto
+    return `<div class="family-row ${name === me ? 'me' : ''}"><span><span class="family-place">${MEDALS[place] || `${place + 1}.`}</span> <span class="family-name">${esc(name)}</span></span><b>⭐ ${points}</b></div>`;
+  }).join('');
+}
 
 export async function familyView() {
   const back = store.current ? '#/home' : '#/profiles';
@@ -87,9 +95,10 @@ export async function familyView() {
             <input id="code" class="answer-input" type="password" autocomplete="off" autocapitalize="off" required maxlength="60">
           </label>
           <p class="center"><button class="btn btn-primary btn-big">Entrar</button></p>
-          <p class="muted">Tu grupo va a ver solo el nombre del jugador y sus puntos.</p>
+          <p class="muted">Tu grupo y el administrador van a ver el nombre del jugador y sus puntos. Usá un apodo, sin apellido.</p>
           <p id="msg" class="fb-retry" aria-live="polite">${MESSAGES[status] && status !== 'ok' ? MESSAGES[status] : ''}</p>
         </form>
+        <p class="center"><a class="admin-link" href="#/admin">🔒 Administración</a></p>
       </section>`);
     $('#code-form').onsubmit = async (e) => {
       e.preventDefault();
@@ -105,7 +114,7 @@ export async function familyView() {
   }
 
   const draw = () => {
-    const list = Object.entries(family?.points || {}).sort((a, b) => b[1] - a[1]);
+    const list = sorted(family?.points);
     const me = store.current ? cleanName(store.current.name) : '';
     render(`
       <section class="narrow">
@@ -113,19 +122,16 @@ export async function familyView() {
         <h1 class="page-title">🏆 ${esc(family?.group || 'Puntos del grupo')}</h1>
         <div class="card">
           ${list.length
-            ? list.map(([name, points]) => {
-              const place = list.findIndex((x) => x[1] === points); // con empate, mismo puesto
-              return `<div class="family-row ${name === me ? 'me' : ''}"><span><span class="family-place">${MEDALS[place] || `${place + 1}.`}</span> <span class="family-name">${esc(name)}</span></span><b>⭐ ${points}</b></div>`;
-            }).join('')
+            ? ranking(list, me)
             : `<p class="muted">${family ? 'Todavía no hay puntos. ¡El primero que juegue queda arriba!' : 'Buscando los puntos…'}</p>`}
         </div>
         <p class="muted" aria-live="polite">${MESSAGES[status] || ''}</p>
         <p class="muted">Cada persona tiene que usar un nombre distinto. Si jugás en dos dispositivos, poné el mismo nombre en los dos y los puntos se suman.</p>
         <div class="row wrap">
           <button class="btn btn-primary" id="refresh">Actualizar</button>
-          ${family?.owner ? '<a class="btn" href="#/groups">➕ Otras familias</a>' : ''}
           <button class="btn" id="leave">Salir del grupo</button>
         </div>
+        <p class="center"><a class="admin-link" href="#/admin">🔒 Administración</a></p>
       </section>`);
     $('#refresh').onclick = refresh;
     $('#leave').onclick = () => modal('¿Salir del grupo?', '<p>Tus puntos no se borran. Para volver a entrar vas a necesitar el código.</p>', [
@@ -143,18 +149,53 @@ export async function familyView() {
   refresh();
 }
 
-// Crear códigos para otras familias. Solo funciona con el código principal.
-export async function groupsView() {
-  if (!store.familyCode) { location.hash = '#/family'; return; }
-  const call = (extra) => post({ code: store.familyCode, ...extra }, '/api/groups');
+// ---------- Administración ----------
+// Pide una clave aparte. Se recuerda solo mientras la app está abierta: nunca se guarda en el dispositivo.
+
+let adminKey = null;
+
+async function adminCall(extra = {}) {
+  let res;
+  try {
+    res = await fetch('/api/groups', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ admin: adminKey, ...extra }) });
+  } catch { throw new Error('Sin conexión. Probá de nuevo.'); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 401) adminKey = null;
+    throw new Error(data.error || 'Algo falló. Probá de nuevo.');
+  }
+  return data.groups;
+}
+
+export async function adminView() {
+  const here = () => location.hash === '#/admin';
+  const top = `<a href="#/family" class="link-back">← Puntos del grupo</a><h1 class="page-title">🔒 Administración</h1>`;
+
+  const login = (message = '') => {
+    if (!here()) return;
+    render(`
+      <section class="narrow">${top}
+        <form class="card" id="admin-form">
+          <label class="family-label">Clave de administrador
+            <input id="admin-key" class="answer-input" type="password" autocomplete="off" autocapitalize="off" required maxlength="200">
+          </label>
+          <p class="center"><button class="btn btn-primary">Entrar</button></p>
+          <p id="msg" class="fb-retry" aria-live="polite">${esc(message)}</p>
+        </form>
+      </section>`);
+    $('#admin-form').onsubmit = async (e) => {
+      e.preventDefault();
+      adminKey = $('#admin-key').value.trim();
+      $('button', e.target).disabled = true;
+      try { draw(await adminCall()); } catch (err) { adminKey = null; login(err.message); }
+    };
+  };
 
   const draw = (groups, message = '') => {
-    if (location.hash !== '#/groups') return;
+    if (!here()) return;
     render(`
-      <section class="narrow">
-        <a href="#/family" class="link-back">← Mi grupo</a>
-        <h1 class="page-title">➕ Otras familias</h1>
-        <p class="lead">Creá un grupo y pasale el código. Cada familia tiene su propia tabla y no ve a las demás.</p>
+      <section class="narrow">${top}
+        <p class="lead">Creá un grupo y pasale el código. Cada familia ve solo su propia tabla.</p>
         <form class="card" id="new-group">
           <label class="family-label">Nombre del grupo
             <input id="group-name" class="answer-input" maxlength="30" required autocomplete="off" placeholder="Ej: Los primos">
@@ -164,16 +205,22 @@ export async function groupsView() {
         </form>
         ${groups.map((g, i) => `
           <div class="card group-card">
-            <b>${esc(g.name)}</b>
+            <b class="group-name">${esc(g.name)}</b>
+            <div class="group-table">${ranking(sorted(g.points)) || '<p class="muted">Todavía no jugó nadie.</p>'}</div>
+            ${g.main ? '' : `
+            <small class="muted">Código para entrar</small>
             <code class="group-code">${esc(g.code)}</code>
-            <div class="row wrap"><button class="btn btn-small btn-primary" data-share="${i}">📤 Compartir</button><button class="btn btn-small" data-remove="${i}">Borrar</button></div>
-          </div>`).join('') || '<p class="muted center">Todavía no creaste ningún grupo.</p>'}
+            <div class="row wrap"><button class="btn btn-small btn-primary" data-share="${i}">📤 Compartir</button><button class="btn btn-small" data-remove="${i}">Borrar</button></div>`}
+          </div>`).join('')}
+        <div class="row wrap"><button class="btn" id="admin-refresh">Actualizar</button><button class="btn" id="admin-exit">Cerrar administración</button></div>
       </section>`);
 
     const act = async (extra) => {
-      $$('button').forEach((b) => { b.disabled = true; });
-      try { draw((await call(extra)).groups); } catch (err) { draw(groups, MESSAGES[err.message] || err.message); }
+      $$('#app button').forEach((b) => { b.disabled = true; });
+      try { draw(await adminCall(extra)); } catch (err) { if (adminKey) draw(groups, err.message); else login(err.message); }
     };
+    $('#admin-refresh').onclick = () => act();
+    $('#admin-exit').onclick = () => { adminKey = null; location.hash = '#/family'; };
     $('#new-group').onsubmit = (e) => { e.preventDefault(); act({ create: $('#group-name').value }); };
     $$('[data-share]').forEach((b) => {
       b.onclick = async () => {
@@ -194,6 +241,7 @@ export async function groupsView() {
     });
   };
 
-  render('<section class="narrow"><a href="#/family" class="link-back">← Mi grupo</a><h1 class="page-title">➕ Otras familias</h1><p class="muted">Cargando…</p></section>');
-  try { draw((await call({})).groups); } catch (err) { draw([], MESSAGES[err.message] || err.message); }
+  if (!adminKey) { login(); return; }
+  render(`<section class="narrow">${top}<p class="muted">Cargando…</p></section>`);
+  try { draw(await adminCall()); } catch (err) { if (adminKey) draw([], err.message); else login(err.message); }
 }

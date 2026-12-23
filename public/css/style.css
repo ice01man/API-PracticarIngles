@@ -412,3 +412,7 @@ button.tile { font: inherit; }
 .family-place { display: inline-block; min-width: 1.6em; }
 .group-card { margin-top: 14px; text-align: center; }
 .group-code { display: block; margin-top: 6px; font-size: 1.5em; font-weight: 800; letter-spacing: 2px; user-select: all; }
+.group-name { font-size: 1.2em; }
+.group-table { text-align: left; margin: 6px 0 12px; }
+.group-table p { text-align: center; }
+.admin-link { font-size: .85em; color: var(--muted); }
