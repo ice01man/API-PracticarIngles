@@ -1,7 +1,7 @@
 // main.js
 // Punto de entrada: jugadores, pantalla de inicio y navegación (#/ruta).
 
-import { $, $$, esc, render, renderTopbar, modal, api, isKids, iosInstallHint } from './ui.js';
+import { $, $$, avatarHtml, esc, render, renderTopbar, modal, api, isKids, iosInstallHint } from './ui.js';
 import { initPWA, onInstallChange } from './pwa.js';
 import { store } from './store.js';
 import { verbsHub, verbsList, regularHub, regularList } from './verbs.js';
@@ -25,7 +25,7 @@ function profilesView() {
           ${list.map((p) => `
             <div class="profile">
               <button class="profile-main" data-id="${p.id}">
-                <span class="profile-avatar">${esc(p.avatar)}</span>
+                <span class="profile-avatar">${avatarHtml(p.avatar)}</span>
                 <b>${esc(p.name)}</b>
                 <small>${p.level === 'kids' ? 'Modo chicos' : 'Modo grandes'} · ⭐ ${p.stars}</small>
               </button>
@@ -91,7 +91,7 @@ async function homeView() {
   render(`
     <section>
       <div class="hello card">
-        <div class="hello-avatar">${esc(p.avatar)}</div>
+        <div class="hello-avatar">${avatarHtml(p.avatar)}</div>
         <div>
           <h1>${kids ? `¡Hola, ${esc(p.name)}! 👋` : `Hola, ${esc(p.name)}`}</h1>
           <p>${kids ? '¿Listo para ganar estrellas hoy?' : 'Unos minutos por día hacen la diferencia.'}</p>

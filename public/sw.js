@@ -1,7 +1,7 @@
 // sw.js — Service worker: permite instalar la app y usarla sin conexión.
 // Cuando cambies archivos de la app, subí el número de VERSION para que se actualice.
 
-const VERSION = 'v11';
+const VERSION = 'v12';
 const CACHE = `english-practice-${VERSION}`;
 
 // Archivos de la app
@@ -72,6 +72,23 @@ const IMAGES = [
   '/img/e5lucybethroom.png',
   '/img/e7-mycousinNick2.png',
   '/img/imagen10.png',
+  '/img/avatars/perro.webp',
+  '/img/avatars/gato.webp',
+  '/img/avatars/tortuga.webp',
+  '/img/avatars/buho.webp',
+  '/img/avatars/mariposa.webp',
+  '/img/avatars/loro.webp',
+  '/img/avatars/lobo.webp',
+  '/img/avatars/delfin.webp',
+  '/img/avatars/tiburon.webp',
+  '/img/avatars/dinosaurio.webp',
+  '/img/avatars/robot.webp',
+  '/img/avatars/alien.webp',
+  '/img/avatars/hada.webp',
+  '/img/avatars/ninja.webp',
+  '/img/avatars/mago.webp',
+  '/img/avatars/dragon.webp',
+  '/img/avatars/corona.webp',
 ];
 
 // Datos de la API (verbos, lecciones, juegos)

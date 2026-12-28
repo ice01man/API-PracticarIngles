@@ -12,6 +12,14 @@ export function esc(text) {
   return String(text ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+// Avatares con dibujo propio (public/img/avatars). El jugador guarda el emoji; los que no están acá se ven como emoji.
+const AVATAR_IMAGES = {
+  '🐶': 'perro', '🐱': 'gato', '🐢': 'tortuga', '🦉': 'buho', '🦋': 'mariposa', '🦜': 'loro',
+  '🐺': 'lobo', '🐬': 'delfin', '🦈': 'tiburon', '🦖': 'dinosaurio', '🤖': 'robot', '👽': 'alien',
+  '🧚': 'hada', '🥷': 'ninja', '🧙': 'mago', '🐲': 'dragon', '👑': 'corona',
+};
+export const avatarHtml = (a) => (AVATAR_IMAGES[a] ? `<img class="avatar-img" src="/img/avatars/${AVATAR_IMAGES[a]}.webp" alt="${a}">` : esc(a));
+
 const cache = new Map();
 export async function api(path) {
   if (!cache.has(path)) {
@@ -46,7 +54,7 @@ export function renderTopbar() {
       <a class="pill pill-coins" href="#/rewards" title="Monedas y premios">🪙 ${Math.max(0, p.coins || 0)}</a>
       <span class="pill" title="Días seguidos practicando">🔥 ${p.streak}</span>
       <button class="icon-btn" id="sound-btn" aria-label="Sonido">${store.soundOn ? '🔊' : '🔇'}</button>
-      <a href="#/profiles" class="avatar-btn" title="Cambiar jugador">${esc(p.avatar)}</a>
+      <a href="#/profiles" class="avatar-btn" title="Cambiar jugador">${avatarHtml(p.avatar)}</a>
     </div>` : `<span class="brand"><img src="/icons/icon.svg" alt="" class="brand-logo"> <span>English Practice</span></span>`;
   $('#install-btn')?.addEventListener('click', promptInstall);
   const sb = $('#sound-btn');
