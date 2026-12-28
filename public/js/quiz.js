@@ -224,7 +224,8 @@ export function runQuiz(config) {
     document.onkeydown = null;
     const total = timed ? answeredCount : questions.length;
     const pct = total ? Math.round((correctCount / total) * 100) : 0;
-    config.onFinish?.({ correct: correctCount, total, pct });
+    // onFinish puede devolver HTML para mostrar en el resultado (por ejemplo, las monedas ganadas)
+    const extra = config.onFinish?.({ correct: correctCount, total, pct }) || '';
     const record = timed ? store.recordBest60(correctCount) : false;
     const great = timed ? correctCount >= 10 : pct >= 80;
     if (great) { confetti(); sfx.win(); }
@@ -241,6 +242,7 @@ export function runQuiz(config) {
           <h1>${msg}</h1>
           <p class="big-score">${correctCount} <span>/ ${total}</span></p>
           <p class="muted">Ganaste ⭐ ${correctCount} estrellas</p>
+          ${extra}
           ${mistakes.length ? `
             <div class="mistakes">
               <h2>Para repasar</h2>
@@ -248,7 +250,7 @@ export function runQuiz(config) {
             </div>` : ''}
           <div class="row wrap">
             ${mistakes.length && !timed ? '<button class="btn btn-primary" id="redo-mistakes">Repasar errores</button>' : ''}
-            <button class="btn ${mistakes.length && !timed ? '' : 'btn-primary'}" id="again">Jugar otra vez</button>
+            ${config.once ? '' : `<button class="btn ${mistakes.length && !timed ? '' : 'btn-primary'}" id="again">Jugar otra vez</button>`}
             <a class="btn" href="${back}" id="go-back">Volver</a>
           </div>
         </div>
@@ -259,8 +261,9 @@ export function runQuiz(config) {
       e.preventDefault();
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     };
-    $('#again').onclick = () => (config.restart ? config.restart() : runQuiz(config));
-    $('#redo-mistakes')?.addEventListener('click', () => runQuiz({ ...config, questions: mistakes, onFinish: undefined, next: undefined, timed: 0, title: `${title} · errores`, restart: null }));
+    $('#again')?.addEventListener('click', () => (config.restart ? config.restart() : runQuiz(config)));
+    $('#redo-mistakes')?.addEventListener('click', () => runQuiz({ ...config, questions: mistakes, onFinish: undefined, noCount: true, once: false, next: undefined, timed: 0, title: `${title} · errores`, restart: null }));
+    if (!config.noCount && total >= 5) window.dispatchEvent(new Event('game-finished'));
   }
 
   if (timed) {

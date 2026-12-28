@@ -1,7 +1,7 @@
 // sw.js — Service worker: permite instalar la app y usarla sin conexión.
 // Cuando cambies archivos de la app, subí el número de VERSION para que se actualice.
 
-const VERSION = 'v8';
+const VERSION = 'v10';
 const CACHE = `english-practice-${VERSION}`;
 
 // Archivos de la app
@@ -24,6 +24,7 @@ const SHELL = [
   '/js/pictures.js',
   '/js/pwa.js',
   '/js/points.js',
+  '/js/rewards.js',
   '/icons/icon.svg',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
@@ -82,6 +83,7 @@ const API = [
   '/api/lessons',
   '/api/picture-games',
   '/api/book',
+  '/api/challenges',
 ];
 
 self.addEventListener('install', (event) => {

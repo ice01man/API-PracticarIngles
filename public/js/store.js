@@ -77,6 +77,49 @@ export const store = {
     window.dispatchEvent(new Event('stars'));
   },
 
+  // ---------- Desafíos, monedas y logros (ver rewards.js) ----------
+  addCoins(n) {
+    const p = this.current;
+    if (!p || !n) return;
+    p.coins = (p.coins || 0) + n;
+    p.unsentCoins = (p.unsentCoins || 0) + n;
+    save();
+    window.dispatchEvent(new Event('stars'));
+  },
+
+  // Cuenta un juego terminado. Devuelve true justo cuando se desbloquea un desafío.
+  countGame(every) {
+    const p = this.current;
+    if (!p) return false;
+    const before = p.games || 0;
+    p.games = Math.min(every, before + 1);
+    save();
+    return before < every && p.games >= every;
+  },
+
+  finishChallenge(perfect) {
+    const p = this.current;
+    p.games = 0;
+    p.challenges = (p.challenges || 0) + 1;
+    if (perfect) p.perfects = (p.perfects || 0) + 1;
+    save();
+  },
+
+  buyAvatar(avatar, cost) {
+    const p = this.current;
+    if ((p.coins || 0) < cost) return false;
+    p.avatars = [...(p.avatars || []), avatar];
+    p.avatar = avatar;
+    this.addCoins(-cost);
+    return true;
+  },
+
+  unlock(id) {
+    const p = this.current;
+    p.achievements = { ...p.achievements, [id]: today() };
+    save();
+  },
+
   // ---------- Puntos de la familia (ver points.js) ----------
   get familyCode() { return state.familyCode || null; },
   setFamilyCode(code) { state.familyCode = code; save(); },
@@ -87,10 +130,13 @@ export const store = {
     if (!p) return null;
     if (!p.sending) {
       const pending = p.unsent ?? p.stars;
-      if (!pending) return null;
+      const pendingCoins = p.unsentCoins || 0;
+      if (!pending && !pendingCoins) return null;
       const add = Math.min(pending, 5000);
-      p.sending = { id: this.newId(), add };
+      const coins = Math.max(-5000, Math.min(pendingCoins, 5000));
+      p.sending = { id: this.newId(), add, coins };
       p.unsent = pending - add;
+      p.unsentCoins = pendingCoins - coins;
       save();
     }
     return { ...p.sending, name: p.name };
@@ -102,8 +148,12 @@ export const store = {
   },
 
   // El total de la base más lo que se ganó mientras tanto. Nunca baja los puntos del dispositivo.
-  applyTotals(totalOf) {
-    state.profiles.forEach((p) => { p.stars = Math.max(p.stars, totalOf(p.name) + (p.unsent ?? 0) + (p.sending?.add ?? 0)); });
+  // Las monedas sí pueden bajar: se gastan. Cada grupo lleva su propia cuenta de monedas.
+  applyTotals(totalOf, coinsOf) {
+    state.profiles.forEach((p) => {
+      p.stars = Math.max(p.stars, totalOf(p.name) + (p.unsent ?? 0) + (p.sending?.add ?? 0));
+      p.coins = coinsOf(p.name) + (p.unsentCoins || 0) + (p.sending?.coins || 0);
+    });
     save();
   },
 

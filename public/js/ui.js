@@ -43,6 +43,7 @@ export function renderTopbar() {
     <div class="topbar-right">
       ${canInstall() ? '<button class="btn btn-small btn-primary" id="install-btn">📲 Instalar</button>' : ''}
       <span class="pill" title="Estrellas">⭐ ${p.stars}</span>
+      <a class="pill pill-coins" href="#/rewards" title="Monedas y premios">🪙 ${Math.max(0, p.coins || 0)}</a>
       <span class="pill" title="Días seguidos practicando">🔥 ${p.streak}</span>
       <button class="icon-btn" id="sound-btn" aria-label="Sonido">${store.soundOn ? '🔊' : '🔇'}</button>
       <a href="#/profiles" class="avatar-btn" title="Cambiar jugador">${esc(p.avatar)}</a>
@@ -71,6 +72,16 @@ export function modal(title, bodyHtml, buttons = [{ label: 'Continuar', primary:
     };
   });
   $('button.btn-primary', wrap)?.focus();
+}
+
+// Aviso corto que se va solo.
+export function toast(text) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.setAttribute('role', 'status');
+  el.textContent = text;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 4500);
 }
 
 // Confeti de festejo (sin librerías).

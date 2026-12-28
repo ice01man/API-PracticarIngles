@@ -7,11 +7,12 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { book } from './data/book.js';
+import { sentenceChallenges } from './data/challenges.js';
 import { lessons } from './data/lessons.js';
 import { pictureGames } from './data/picture-games.js';
 import { pastSentences } from './data/sentences.js';
 import { verbs } from './data/verbs.js';
-import { groupsHandler, pointsHandler } from './lib/points.js';
+import { groupsHandler, pointsHandler, prizesHandler } from './lib/points.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -53,6 +54,8 @@ export function createApp() {
     res.json(lesson);
   });
 
+  app.get('/api/challenges', (req, res) => res.json(sentenceChallenges));
+
   // Mi libro: lista de unidades (con palabras) y detalle de cada una
   app.get('/api/book', (req, res) => {
     res.json({
@@ -73,6 +76,7 @@ export function createApp() {
 
   // Puntos por grupo (nombre y puntos, en Redis) y administración de grupos
   app.post('/api/points', express.json({ limit: '2kb' }), pointsHandler);
+  app.post('/api/prizes', express.json({ limit: '2kb' }), prizesHandler);
   app.post('/api/groups', express.json({ limit: '2kb' }), groupsHandler);
 
   // Cualquier otra ruta /api que no exista

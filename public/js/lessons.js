@@ -51,7 +51,7 @@ export function toQuestion(ex) {
     return { kind: 'input', letterHint: false, prompt: esc(ex.q).replace('___', '<span class="blank">_____</span>'), answers: ex.answer, explain: ex.tip ? `💡 ${esc(ex.tip)}` : '', speak: ex.q.replace(/\(.*?\)/g, '').replace('___', ex.answer[0]), review: esc(ex.q) };
   }
   // order
-  return { kind: 'order', prompt: 'Ordená las palabras', options: ex.words, answers: [ex.answer], show: ex.answer.replace(' ?', '?'), speak: ex.answer, review: esc(ex.words.join(' / ')) };
+  return { kind: 'order', prompt: 'Ordená las palabras', options: ex.words, answers: [ex.answer], show: ex.answer.replace(' ?', '?'), explain: ex.tip ? `💡 ${esc(ex.tip)}` : '', speak: ex.answer, review: esc(ex.words.join(' / ')) };
 }
 
 function startLesson(lesson) {

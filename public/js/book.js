@@ -172,7 +172,7 @@ const pickWords = (u, n = ROUND, list = u.words) => {
   return shuffle(list).sort((a, b) => order(a) - order(b)).slice(0, n);
 };
 
-function wordQuestion(u, w, kind) {
+export function wordQuestion(u, w, kind) {
   const others = shuffle(u.words.filter((x) => x.en !== w.en)).slice(0, 3);
   const base = {
     answers: [w.en, ...w.alt],
@@ -483,6 +483,7 @@ function crosswordGame(u, lessonId) {
     }
     const good = cw.entries.length - missed.size;
     store.recordLesson(lessonId, Math.round((good / cw.entries.length) * 100));
+    window.dispatchEvent(new Event('game-finished'));
     confetti();
     sfx.win();
     paint();

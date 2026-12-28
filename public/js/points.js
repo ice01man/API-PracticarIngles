@@ -38,12 +38,12 @@ async function run(code) {
   try {
     for (const { id } of [...store.profiles]) {
       for (let send = store.takeUnsent(id); send; send = store.takeUnsent(id)) {
-        family = await post({ code, name: send.name, add: send.add, id: send.id });
+        family = await post({ code, name: send.name, add: send.add, coins: send.coins || 0, id: send.id });
         store.confirmSent(id);
       }
     }
     family = await post({ code });
-    store.applyTotals((name) => family.points[cleanName(name)] || 0);
+    store.applyTotals((name) => family.points[cleanName(name)] || 0, (name) => family.coins?.[cleanName(name)] || 0);
     status = 'ok';
   } catch (err) {
     status = MESSAGES[err.message] ? err.message : 'offline';
@@ -71,6 +71,21 @@ export function initPoints() {
   syncPoints();
 }
 
+// Premios del grupo para el jugador actual. Con "redeem" canjea uno.
+export async function fetchPrizes(redeem) {
+  const body = { code: store.familyCode, name: store.current.name };
+  if (redeem) {
+    const result = await syncPoints(); // primero, que la base tenga todas las monedas
+    if (result !== 'ok') throw new Error(MESSAGES[result] || MESSAGES.offline);
+    Object.assign(body, { redeem, id: newId() });
+  }
+  try {
+    const data = await post(body, '/api/prizes');
+    if (redeem) await syncPoints();
+    return data;
+  } catch (err) { throw new Error(MESSAGES[err.message] || err.message); }
+}
+
 const MEDALS = ['🥇', '🥈', '🥉'];
 const sorted = (points) => Object.entries(points || {}).sort((a, b) => b[1] - a[1]);
 
@@ -95,7 +110,7 @@ export async function familyView() {
             <input id="code" class="answer-input" type="password" autocomplete="off" autocapitalize="off" required maxlength="60">
           </label>
           <p class="center"><button class="btn btn-primary btn-big">Entrar</button></p>
-          <p class="muted">Tu grupo y el administrador van a ver el nombre del jugador y sus puntos. Usá un apodo, sin apellido.</p>
+          <p class="muted">Tu grupo y el administrador van a ver el nombre del jugador y sus puntos. El administrador ve también las monedas y los premios. Usá un apodo, sin apellido.</p>
           <p id="msg" class="fb-retry" aria-live="polite">${MESSAGES[status] && status !== 'ok' ? MESSAGES[status] : ''}</p>
         </form>
         <p class="center"><a class="admin-link" href="#/admin">🔒 Administración</a></p>
@@ -149,6 +164,28 @@ export async function familyView() {
   refresh();
 }
 
+// Premios de un grupo, dentro de la administración.
+function prizesPanel(g) {
+  const waiting = g.redeems.filter((r) => !r.done);
+  const wallet = Object.entries(g.coins).filter(([, n]) => n).map(([name, n]) => `<span class="family-name">${esc(name)}</span> 🪙 ${n}`).join(' · ');
+  return `
+    <div class="prize-admin">
+      ${wallet ? `<p class="muted">Monedas: ${wallet}</p>` : ''}
+      ${waiting.length ? `<h3>🔔 Para entregar</h3>${waiting.map((r) => `
+        <div class="prize-row"><span>${esc(r.emoji)} ${esc(r.title)} <small class="muted">· <span class="family-name">${esc(r.name)}</span> · 🪙 ${r.cost}</small></span>
+          <span class="prize-actions"><button class="btn btn-small btn-primary" data-g="${g.id}" data-deliver="${esc(r.id)}">Entregado</button><button class="btn btn-small" data-g="${g.id}" data-refund="${esc(r.id)}">Devolver 🪙</button></span></div>`).join('')}` : ''}
+      <details data-prizes="${g.id}"><summary>🎁 Premios (${g.prizes.length})</summary>
+        ${g.prizes.map((p) => `<div class="prize-row"><span>${esc(p.emoji)} ${esc(p.title)} <small class="muted">· 🪙 ${p.cost}</small></span><button class="btn btn-small" data-g="${g.id}" data-unprize="${esc(p.id)}">Quitar</button></div>`).join('')}
+        <form class="prize-form" data-g="${g.id}">
+          <input name="emoji" maxlength="8" placeholder="🍦" aria-label="Emoji del premio" autocomplete="off">
+          <input name="title" maxlength="40" required placeholder="Ej: Elegir la película" aria-label="Premio" autocomplete="off">
+          <input name="cost" type="number" min="1" max="5000" step="1" required placeholder="🪙 5" aria-label="Precio en monedas">
+          <button class="btn btn-small btn-primary">Agregar</button>
+        </form>
+      </details>
+    </div>`;
+}
+
 // ---------- Administración ----------
 // Pide una clave aparte. Se recuerda solo mientras la app está abierta: nunca se guarda en el dispositivo.
 
@@ -193,6 +230,7 @@ export async function adminView() {
 
   const draw = (groups, message = '') => {
     if (!here()) return;
+    const open = $$('details[open]').map((d) => d.dataset.prizes);
     render(`
       <section class="narrow">${top}
         <p class="lead">Creá un grupo y pasale el código. Cada familia ve solo su propia tabla.</p>
@@ -207,6 +245,7 @@ export async function adminView() {
           <div class="card group-card">
             <b class="group-name">${esc(g.name)}</b>
             <div class="group-table">${ranking(sorted(g.points)) || '<p class="muted">Todavía no jugó nadie.</p>'}</div>
+            ${prizesPanel(g)}
             ${g.main ? '' : `
             <small class="muted">Código para entrar</small>
             <code class="group-code">${esc(g.code)}</code>
@@ -219,6 +258,17 @@ export async function adminView() {
       $$('#app button').forEach((b) => { b.disabled = true; });
       try { draw(await adminCall(extra)); } catch (err) { if (adminKey) draw(groups, err.message); else login(err.message); }
     };
+    $$('details[data-prizes]').forEach((d) => { d.open = open.includes(d.dataset.prizes); });
+    $$('.prize-form').forEach((f) => {
+      f.onsubmit = (e) => {
+        e.preventDefault();
+        const fd = new FormData(f);
+        act({ group: f.dataset.g, addPrize: { emoji: fd.get('emoji'), title: fd.get('title'), cost: Number(fd.get('cost')) } });
+      };
+    });
+    $$('[data-deliver]').forEach((b) => { b.onclick = () => act({ group: b.dataset.g, deliver: b.dataset.deliver }); });
+    $$('[data-refund]').forEach((b) => { b.onclick = () => act({ group: b.dataset.g, refund: b.dataset.refund }); });
+    $$('[data-unprize]').forEach((b) => { b.onclick = () => act({ group: b.dataset.g, removePrize: b.dataset.unprize }); });
     $('#admin-refresh').onclick = () => act();
     $('#admin-exit').onclick = () => { adminKey = null; location.hash = '#/family'; };
     $('#new-group').onsubmit = (e) => { e.preventDefault(); act({ create: $('#group-name').value }); };
@@ -234,7 +284,7 @@ export async function adminView() {
     });
     $$('[data-remove]').forEach((b) => {
       const g = groups[b.dataset.remove];
-      b.onclick = () => modal('¿Borrar grupo?', `<p>Se borran <b>${esc(g.name)}</b>, su código y todos sus puntos. No se puede deshacer.</p>`, [
+      b.onclick = () => modal('¿Borrar grupo?', `<p>Se borran <b>${esc(g.name)}</b>, su código, sus puntos, sus monedas y sus premios. No se puede deshacer.</p>`, [
         { label: 'Cancelar', primary: true },
         { label: 'Borrar', onClick: () => act({ remove: g.code }) },
       ]);

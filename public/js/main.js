@@ -7,11 +7,10 @@ import { store } from './store.js';
 import { verbsHub, verbsList, regularHub, regularList } from './verbs.js';
 import { progressView } from './progress.js';
 import { familyView, adminView, initPoints } from './points.js';
+import { AVATARS, challengeCard, challengeView, initRewards, rewardsView } from './rewards.js';
 import { lessonsList, lessonView } from './lessons.js';
 import { bookView, unitView, bookGrammar, bookReading } from './book.js';
 import { picturesList, pictureGame } from './pictures.js';
-
-const AVATARS = ['🦊', '🐼', '🦁', '🐸', '🐙', '🦄', '🐯', '🐧', '🚀', '⚽', '🎸', '😎'];
 
 // ---------- Jugadores ----------
 
@@ -103,6 +102,7 @@ async function homeView() {
         </div>
       </div>
 
+      ${challengeCard()}
       <div class="tiles big">
         <a class="tile tile-book" href="#/book"><span class="tile-emoji">📕</span><b>Mi libro</b><span>Power Up 3, unidad por unidad: palabras, gramática, actividades y lecturas</span></a>
         <a class="tile tile-verbs" href="#/verbs"><span class="tile-emoji">🦸</span><b>Verbos irregulares</b><span>go → went, eat → ate…</span></a>
@@ -113,7 +113,7 @@ async function homeView() {
 
       <p class="center muted">${kids ? '🦉 Tip: tocá 🔊 para escuchar cómo se dice.' : 'Tip: en las preguntas de opciones podés usar las teclas 1 a 4.'}</p>
       ${iosInstallHint()}
-      <p class="center"><a class="btn btn-small" href="#/family">🏆 Puntos del grupo</a></p>
+      <p class="row wrap"><a class="btn btn-small" href="#/rewards">🎁 Premios y logros</a><a class="btn btn-small" href="#/family">🏆 Puntos del grupo</a></p>
       <p class="center"><button class="btn btn-small" id="switch-level">Cambiar a ${kids ? 'modo grandes' : 'modo chicos'}</button></p>
     </section>`);
 
@@ -127,6 +127,8 @@ const routes = [
   [/^#\/home$/, homeView],
   [/^#\/family$/, familyView],
   [/^#\/admin$/, adminView],
+  [/^#\/rewards$/, rewardsView],
+  [/^#\/challenge$/, challengeView],
   [/^#\/verbs$/, verbsHub],
   [/^#\/verbs\/list$/, verbsList],
   [/^#\/verbs\/progress$/, progressView],
@@ -165,6 +167,7 @@ async function router() {
 window.addEventListener('hashchange', router);
 initPWA();
 initPoints();
+initRewards();
 onInstallChange(renderTopbar);
 renderTopbar();
 router();
