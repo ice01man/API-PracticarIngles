@@ -7,9 +7,7 @@
 // grammar: mismo formato de ejercicios que data/lessons.js (choice / fill / order)
 // reading: texto corto + preguntas de comprensión
 
-import { activities } from './book-activities.js';
-
-const units = [
+export const units = [
   {
     n: 1, page: 6, emoji: '🎪', title: 'Practice time', topic: 'La hora, la rutina y verbos de acción',
     words: [
@@ -737,15 +735,3 @@ const units = [
     },
   },
 ];
-
-export const book = {
-  title: 'Power Up 3',
-  units: units.map((u) => ({
-    ...u,
-    words: u.words.map(([en, emoji, es, ex, alt = []]) => ({ en, emoji, es, ex, alt })),
-    grammar: u.grammar.map((g, i) => ({ ...g, id: `pu3-u${u.n}-g${i + 1}` })),
-    reading: { ...u.reading, id: `pu3-u${u.n}-r` },
-    testId: `pu3-u${u.n}-test`,
-    activities: activities[u.n],
-  })),
-};

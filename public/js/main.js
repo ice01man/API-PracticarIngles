@@ -104,7 +104,7 @@ async function homeView() {
 
       ${challengeCard()}
       <div class="tiles big">
-        <a class="tile tile-book" href="#/book"><span class="tile-emoji">📕</span><b>Mi libro</b><span>Power Up 3, unidad por unidad: palabras, gramática, actividades y lecturas</span></a>
+        <a class="tile tile-book" href="#/book"><span class="tile-emoji">📕</span><b>Mi libro</b><span>Lo que ves en clase, según tu grado: palabras, gramática, actividades y lecturas</span></a>
         <a class="tile tile-verbs" href="#/verbs"><span class="tile-emoji">🦸</span><b>Verbos irregulares</b><span>go → went, eat → ate…</span></a>
         <a class="tile tile-regular" href="#/regular"><span class="tile-emoji">✍️</span><b>Verbos regulares</b><span>play → played · ¿cómo suena?</span></a>
         <a class="tile tile-lessons" href="#/lessons"><span class="tile-emoji">📚</span><b>Lecciones de clase</b><span>was/were, comparatives, can…</span></a>
@@ -137,9 +137,9 @@ const routes = [
   [/^#\/lessons$/, lessonsList],
   [/^#\/lessons\/([\w-]+)$/, lessonView],
   [/^#\/book$/, bookView],
-  [/^#\/book\/(\d)$/, unitView],
-  [/^#\/book\/(\d)\/grammar\/(\d)$/, bookGrammar],
-  [/^#\/book\/(\d)\/reading$/, bookReading],
+  [/^#\/book\/([\d-]+)$/, unitView],
+  [/^#\/book\/([\d-]+)\/grammar\/(\d)$/, bookGrammar],
+  [/^#\/book\/([\d-]+)\/reading$/, bookReading],
   [/^#\/pictures$/, picturesList],
   [/^#\/pictures\/([\w-]+)$/, pictureGame],
 ];

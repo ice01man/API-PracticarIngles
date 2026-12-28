@@ -1,7 +1,7 @@
 // sw.js — Service worker: permite instalar la app y usarla sin conexión.
 // Cuando cambies archivos de la app, subí el número de VERSION para que se actualice.
 
-const VERSION = 'v10';
+const VERSION = 'v11';
 const CACHE = `english-practice-${VERSION}`;
 
 // Archivos de la app
@@ -82,7 +82,6 @@ const API = [
   '/api/sentences',
   '/api/lessons',
   '/api/picture-games',
-  '/api/book',
   '/api/challenges',
 ];
 
@@ -92,8 +91,11 @@ self.addEventListener('install', (event) => {
     await cache.addAll([...SHELL, ...API]);
     // Las imágenes y cada lección se guardan "de a una" para que un error no frene la instalación
     const lessons = await fetch('/api/lessons').then((r) => r.json()).catch(() => []);
-    const units = await fetch('/api/book').then((r) => r.json()).then((b) => b.units).catch(() => []);
-    const extra = [...IMAGES, ...units.map((u) => `/api/book/${u.n}`), ...lessons.map((l) => `/api/lessons/${l.id}`)];
+    // Mi libro: las unidades de todos los grados
+    const bookOf = (grade) => fetch(`/api/book?grade=${grade}`).then((r) => r.json());
+    const grades = await bookOf(4).then((b) => b.grades).catch(() => []);
+    const units = (await Promise.all(grades.map((g) => bookOf(g).then((b) => b.units).catch(() => [])))).flat();
+    const extra = [...IMAGES, ...grades.map((g) => `/api/book?grade=${g}`), ...units.map((u) => `/api/book/${u.key}`), ...lessons.map((l) => `/api/lessons/${l.id}`)];
     await Promise.all(extra.map((url) => cache.add(url).catch(() => null)));
     await self.skipWaiting();
   })());

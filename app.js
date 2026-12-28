@@ -6,7 +6,7 @@
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { book } from './data/book.js';
+import { books } from './data/books.js';
 import { sentenceChallenges } from './data/challenges.js';
 import { lessons } from './data/lessons.js';
 import { pictureGames } from './data/picture-games.js';
@@ -56,18 +56,22 @@ export function createApp() {
 
   app.get('/api/challenges', (req, res) => res.json(sentenceChallenges));
 
-  // Mi libro: lista de unidades (con palabras) y detalle de cada una
+  // Mi libro: lista de unidades de un grado (con palabras) y detalle de cada una. Sin grado, 4.º
   app.get('/api/book', (req, res) => {
+    const book = books.find((b) => b.grade === (req.query.grade || '4'));
+    if (!book) return res.status(404).json({ error: 'Grado no encontrado' });
     res.json({
       title: book.title,
-      units: book.units.map(({ n, page, emoji, title, topic, words, grammar, reading, testId }) => ({
-        n, page, emoji, title, topic, words, testId, readingId: reading.id, grammarIds: grammar.map((g) => g.id),
+      grade: book.grade,
+      grades: books.map((b) => b.grade),
+      units: book.units.map(({ n, key, id, page, emoji, title, topic, words, grammar, reading, testId }) => ({
+        n, key, id, page, emoji, title, topic, words, testId, readingId: reading.id, grammarIds: grammar.map((g) => g.id),
       })),
     });
   });
 
-  app.get('/api/book/:n', (req, res) => {
-    const unit = book.units.find((u) => String(u.n) === req.params.n);
+  app.get('/api/book/:key', (req, res) => {
+    const unit = books.flatMap((b) => b.units).find((u) => u.key === req.params.key);
     if (!unit) return res.status(404).json({ error: 'Unidad no encontrada' });
     res.json(unit);
   });

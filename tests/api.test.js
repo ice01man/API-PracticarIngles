@@ -80,3 +80,22 @@ test('oraciones: si el verbo es irregular, la respuesta coincide con la lista', 
     if (v) assert.ok(s.answer.every((a) => v.past.includes(a)), `${s.verb}: ${s.answer}`);
   }
 });
+
+test('mi libro: cada grado tiene sus unidades y las claves no se repiten', async () => {
+  const { body: first } = await get('/api/book');
+  assert.equal(first.grade, '4');
+  assert.equal(first.units[0].key, '1'); // el progreso de 4.º se guardó con esta clave
+  assert.equal(first.units[0].testId, 'pu3-u1-test');
+  const keys = [];
+  for (const grade of first.grades) {
+    const { body } = await get(`/api/book?grade=${grade}`);
+    for (const u of body.units) {
+      keys.push(u.key);
+      const { body: unit } = await get(`/api/book/${u.key}`);
+      assert.equal(unit.title, u.title);
+      assert.ok(unit.activities && unit.grammar.length === 2);
+    }
+  }
+  assert.equal(new Set(keys).size, keys.length);
+  assert.equal((await get('/api/book?grade=99')).status, 404);
+});

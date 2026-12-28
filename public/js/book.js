@@ -1,5 +1,5 @@
 // book.js
-// "Mi libro": acompaña las unidades de Power Up 3 con palabras, gramática, actividades y lectura.
+// "Mi libro": acompaña las unidades del libro de cada grado con palabras, gramática, actividades y lectura.
 
 import { $, $$, esc, api, render, isKids, modal, confetti, praise } from './ui.js';
 import { runQuiz } from './quiz.js';
@@ -22,18 +22,22 @@ const ACTIVITIES = [
 const FACES = ['😕', '🙂', '😀'];
 const FACE_LABELS = ['Me cuesta', 'Más o menos', 'Me sale bien'];
 
-const wordKey = (n, w) => `${n}:${w.en}`;
-const box = (n, w) => store.word(wordKey(n, w))?.box ?? 0;
-const isPending = (n, w) => !!store.word(wordKey(n, w))?.pending;
-const activityId = (n, id) => `pu3-u${n}-${id}`;
-const getUnit = (n) => api(`/api/book/${n}`);
+// Las unidades se identifican con su clave (u.key), distinta en cada grado.
+const wordKey = (key, w) => `${key}:${w.en}`;
+const box = (key, w) => store.word(wordKey(key, w))?.box ?? 0;
+const isPending = (key, w) => !!store.word(wordKey(key, w))?.pending;
+const activityId = (u, id) => `${u.id}-${id}`;
+const getUnit = (key) => api(`/api/book/${key}`);
+
+// El libro del grado que eligió el jugador (si no eligió, 4.º)
+export const getBook = () => api(`/api/book?grade=${store.current.grade || '4'}`);
 const oneWord = (w) => /^[a-z]+$/.test(w.en);
 
 // Avance de la unidad (0 a 100): palabras, gramática, actividades, lectura y prueba final.
 function progress(u) {
   const done = store.current.lessons;
-  const learned = u.words.filter((w) => box(u.n, w) >= LEARNED).length;
-  const ids = [...u.grammarIds, ...ACTIVITIES.map((a) => activityId(u.n, a.id)), u.readingId, u.testId];
+  const learned = u.words.filter((w) => box(u.key, w) >= LEARNED).length;
+  const ids = [...u.grammarIds, ...ACTIVITIES.map((a) => activityId(u, a.id)), u.readingId, u.testId];
   const lessons = ids.reduce((sum, id) => sum + (done[id] || 0), 0) / ids.length;
   return { learned, pct: Math.round((learned / u.words.length) * 50 + lessons / 2) };
 }
@@ -46,19 +50,22 @@ const badge = (id) => {
 // ---------- Lista de unidades ----------
 
 export async function bookView() {
-  const book = await api('/api/book');
+  const book = await getBook();
   const hard = hardWords(book);
   render(`
     <section>
       <a href="#/home" class="link-back">← Inicio</a>
       <h1 class="page-title">📕 Mi libro</h1>
+      <div class="tabs" role="group" aria-label="Elegí tu grado">
+        ${book.grades.map((g) => `<button class="btn btn-small ${g === book.grade ? 'btn-primary' : ''}" data-grade="${g}" aria-pressed="${g === book.grade}">${g}.º grado</button>`).join('')}
+      </div>
       <p class="lead">Practicá lo que ves en ${esc(book.title)}. Elegí la unidad que estás viendo en clase.</p>
       ${hard.length ? `<p><button class="btn btn-primary" id="review">🔁 Repasar las que me costaron (${hard.length})</button></p>` : ''}
       <div class="tiles">
         ${book.units.map((u) => {
           const { learned, pct } = progress(u);
           return `
-          <a class="tile" href="#/book/${u.n}">
+          <a class="tile" href="#/book/${u.key}">
             <span class="tile-emoji">${u.emoji}</span>
             <small class="tag">Unit ${u.n} · pág. ${u.page}</small>
             <b lang="en">${esc(u.title)}</b>
@@ -69,6 +76,9 @@ export async function bookView() {
         }).join('')}
       </div>
     </section>`);
+  $$('[data-grade]').forEach((b) => {
+    b.onclick = () => { store.updateProfile({ grade: b.dataset.grade }); bookView(); };
+  });
   $('#review')?.addEventListener('click', () => {
     const go = () => {
       const list = shuffle(hardWords(book)).slice(0, ROUND);
@@ -86,7 +96,7 @@ export async function bookView() {
 
 function hardWords(book) {
   return book.units.flatMap((u) => u.words
-    .filter((w) => isPending(u.n, w) || (store.word(wordKey(u.n, w))?.bad && box(u.n, w) < LEARNED))
+    .filter((w) => isPending(u.key, w) || (store.word(wordKey(u.key, w))?.bad && box(u.key, w) < LEARNED))
     .map((w) => ({ u, w })));
 }
 
@@ -94,8 +104,8 @@ function hardWords(book) {
 
 export async function unitView(n) {
   const u = await getUnit(n);
-  const learned = u.words.filter((w) => box(u.n, w) >= LEARNED).length;
-  const pending = u.words.filter((w) => isPending(u.n, w)).length;
+  const learned = u.words.filter((w) => box(u.key, w) >= LEARNED).length;
+  const pending = u.words.filter((w) => isPending(u.key, w)).length;
   const diary = store.current.diary || {};
   const goals = [`Las palabras de la unidad`, ...u.grammar.map((g) => g.title), 'Leer el cuento'];
 
@@ -119,7 +129,7 @@ export async function unitView(n) {
       <h2 class="section-title">2. Gramática</h2>
       <div class="tiles">
         ${u.grammar.map((g, i) => `
-          <a class="tile" href="#/book/${u.n}/grammar/${i + 1}">
+          <a class="tile" href="#/book/${u.key}/grammar/${i + 1}">
             <span class="tile-emoji">${g.emoji}</span><b>${esc(g.title)}</b><span>${esc(g.subtitle)}</span>${badge(g.id)}
           </a>`).join('')}
       </div>
@@ -129,13 +139,13 @@ export async function unitView(n) {
         ${ACTIVITIES.map((a) => `
           <button class="tile" data-act="${a.id}">
             <span class="tile-emoji">${a.emoji}</span><b>${a.title}</b>
-            <span>${a.id === 'sounds' ? esc(u.activities.sounds.title) : a.desc}</span>${badge(activityId(u.n, a.id))}
+            <span>${a.id === 'sounds' ? esc(u.activities.sounds.title) : a.desc}</span>${badge(activityId(u, a.id))}
           </button>`).join('')}
       </div>
 
       <h2 class="section-title">4. Lectura y prueba final</h2>
       <div class="tiles">
-        <a class="tile" href="#/book/${u.n}/reading"><span class="tile-emoji">📖</span><b lang="en">${esc(u.reading.title)}</b><span>Un cuento corto con preguntas</span>${badge(u.reading.id)}</a>
+        <a class="tile" href="#/book/${u.key}/reading"><span class="tile-emoji">📖</span><b lang="en">${esc(u.reading.title)}</b><span>Un cuento corto con preguntas</span>${badge(u.reading.id)}</a>
         <button class="tile" id="test"><span class="tile-emoji">🏆</span><b>Prueba de la unidad</b><span>12 preguntas mezcladas</span>${badge(u.testId)}</button>
       </div>
 
@@ -145,7 +155,7 @@ export async function unitView(n) {
         ${goals.map((g, i) => `
           <div class="diary-row">
             <span>${esc(g)}</span>
-            <span class="faces">${FACES.map((f, v) => `<button class="face-btn ${diary[`${u.n}:${i}`] === v ? 'on' : ''}" data-d="${i}" data-v="${v}" aria-pressed="${diary[`${u.n}:${i}`] === v}" aria-label="${esc(g)}: ${FACE_LABELS[v]}">${f}</button>`).join('')}</span>
+            <span class="faces">${FACES.map((f, v) => `<button class="face-btn ${diary[`${u.key}:${i}`] === v ? 'on' : ''}" data-d="${i}" data-v="${v}" aria-pressed="${diary[`${u.key}:${i}`] === v}" aria-label="${esc(g)}: ${FACE_LABELS[v]}">${f}</button>`).join('')}</span>
           </div>`).join('')}
       </div>
     </section>`);
@@ -155,7 +165,7 @@ export async function unitView(n) {
   $('#test').onclick = () => startTest(u);
   $$('.face-btn').forEach((b) => {
     b.onclick = () => {
-      store.setDiary(`${u.n}:${b.dataset.d}`, Number(b.dataset.v));
+      store.setDiary(`${u.key}:${b.dataset.d}`, Number(b.dataset.v));
       $$(`.face-btn[data-d="${b.dataset.d}"]`).forEach((x) => {
         x.classList.toggle('on', x === b);
         x.setAttribute('aria-pressed', x === b);
@@ -168,7 +178,7 @@ export async function unitView(n) {
 
 // Primero las pendientes, después las que menos sabe; entre iguales, al azar.
 const pickWords = (u, n = ROUND, list = u.words) => {
-  const order = (w) => (isPending(u.n, w) ? -1 : box(u.n, w));
+  const order = (w) => (isPending(u.key, w) ? -1 : box(u.key, w));
   return shuffle(list).sort((a, b) => order(a) - order(b)).slice(0, n);
 };
 
@@ -180,7 +190,7 @@ export function wordQuestion(u, w, kind) {
     speak: w.ex,
     explain: `${w.emoji} <b lang="en">${esc(w.en)}</b> = ${esc(w.es)}<br><span lang="en">${esc(w.ex)}</span>`,
     review: `${w.emoji} ${esc(w.es)}`,
-    onResult: (ok) => store.recordWord(wordKey(u.n, w), ok),
+    onResult: (ok) => store.recordWord(wordKey(u.key, w), ok),
   };
   if (kind === 'listen') {
     const label = (x) => `${x.emoji} ${x.es}`;
@@ -200,7 +210,7 @@ function startWords(u, game) {
   const titles = { listen: 'Escuchá y elegí', choose: 'Elegí la palabra', sentence: 'En oraciones', write: 'Escribila' };
   return runQuiz({
     title: titles[game],
-    back: `#/book/${u.n}`,
+    back: `#/book/${u.key}`,
     questions: pickWords(u).map((w) => wordQuestion(u, w, game)),
     restart: () => startWords(u, game),
   });
@@ -208,7 +218,7 @@ function startWords(u, game) {
 
 // Tarjetas: "Repasar después" manda la palabra al final del mazo y la deja pendiente para los juegos.
 function flashcards(u) {
-  const back = `#/book/${u.n}`;
+  const back = `#/book/${u.key}`;
   const pile = pickWords(u);
   const total = pile.length;
   const later = new Set();
@@ -254,7 +264,7 @@ function flashcards(u) {
     };
     $('#say')?.addEventListener('click', () => speak($('#card').classList.contains('flipped') ? w.ex : w.en));
     $('#yes').onclick = () => { pile.shift(); show(); };
-    $('#no').onclick = () => { later.add(w.en); store.markPending(wordKey(u.n, w)); pile.push(pile.shift()); show(); };
+    $('#no').onclick = () => { later.add(w.en); store.markPending(wordKey(u.key, w)); pile.push(pile.shift()); show(); };
   };
   show();
 }
@@ -265,8 +275,8 @@ export async function bookGrammar(n, i) {
   const u = await getUnit(n);
   const g = u.grammar[i - 1];
   if (!g) { location.hash = `#/book/${n}`; return; }
-  tipsView({ back: `#/book/${u.n}`, backLabel: `Unit ${u.n}`, title: `${g.emoji} ${g.title}`, subtitle: g.subtitle, tips: g.tips, count: g.exercises.length },
-    () => startExercises(g.title, `#/book/${u.n}`, g.id, g.exercises));
+  tipsView({ back: `#/book/${u.key}`, backLabel: `Unit ${u.n}`, title: `${g.emoji} ${g.title}`, subtitle: g.subtitle, tips: g.tips, count: g.exercises.length },
+    () => startExercises(g.title, `#/book/${u.key}`, g.id, g.exercises));
 }
 
 function tipsView({ back, backLabel, title, subtitle, tips, count }, onStart) {
@@ -301,7 +311,7 @@ export async function bookReading(n) {
   const r = u.reading;
   render(`
     <section class="narrow">
-      <a href="#/book/${u.n}" class="link-back">← Unit ${u.n}</a>
+      <a href="#/book/${u.key}" class="link-back">← Unit ${u.n}</a>
       <h1 class="page-title" lang="en">📖 ${esc(r.title)}</h1>
       <p class="lead">Leelo con calma. En las preguntas vas a poder volver a mirarlo.</p>
       <div class="card reading" lang="en">${r.text.map((t) => `<p>${esc(t)}</p>`).join('')}</div>
@@ -313,7 +323,7 @@ export async function bookReading(n) {
   $('#listen')?.addEventListener('click', () => speak(r.text.join(' ')));
   const start = () => runQuiz({
     title: r.title,
-    back: `#/book/${u.n}`,
+    back: `#/book/${u.key}`,
     questions: r.questions.map((q) => ({ ...toQuestion(q), passage: r.text, speak: q.answer })),
     onFinish: ({ pct }) => store.recordLesson(r.id, pct),
     restart: start,
@@ -326,7 +336,7 @@ function startTest(u) {
   const grammar = u.grammar.flatMap((g) => shuffle(g.exercises).slice(0, 3).map(toQuestion));
   runQuiz({
     title: `Prueba · Unit ${u.n}`,
-    back: `#/book/${u.n}`,
+    back: `#/book/${u.key}`,
     questions: shuffle([...words, ...grammar]),
     onFinish: ({ pct }) => store.recordLesson(u.testId, pct),
     restart: () => startTest(u),
@@ -336,10 +346,10 @@ function startTest(u) {
 // ---------- Actividades ----------
 
 function startActivity(u, id) {
-  const back = `#/book/${u.n}`;
+  const back = `#/book/${u.key}`;
   const a = u.activities;
   const title = ACTIVITIES.find((x) => x.id === id).title;
-  const lessonId = activityId(u.n, id);
+  const lessonId = activityId(u, id);
 
   if (id === 'crossword') return crosswordGame(u, lessonId);
   if (id === 'sounds') {
@@ -429,7 +439,7 @@ function crosswordGame(u, lessonId) {
   render(`
     <section class="quiz">
       <div class="quiz-head">
-        <a href="#/book/${u.n}" class="link-back" id="quit">← Salir</a>
+        <a href="#/book/${u.key}" class="link-back" id="quit">← Salir</a>
         <h1 class="quiz-title">Crucigrama · Unit ${u.n}</h1>
         <div class="counter" id="cw-count">0 / ${cw.entries.length}</div>
       </div>
@@ -473,7 +483,7 @@ function crosswordGame(u, lessonId) {
     solved.add(selected);
     e.cells.forEach((k, i) => { filled.set(k, e.answer[i]); cell(k).classList.add('ok'); });
     if (!missed.has(selected)) store.addStars(1);
-    store.recordWord(wordKey(u.n, e.w), !missed.has(selected));
+    store.recordWord(wordKey(u.key, e.w), !missed.has(selected));
     speak(e.answer);
     if (solved.size < cw.entries.length) {
       sfx.ok();

@@ -8,7 +8,7 @@ import { sfx } from './sound.js';
 import { store } from './store.js';
 import { loadVerbs, levelPool, verbQuestion, weakFirst } from './verbs.js';
 import { toQuestion } from './lessons.js';
-import { wordQuestion } from './book.js';
+import { getBook, wordQuestion } from './book.js';
 import { fetchPrizes } from './points.js';
 
 // Cada cuántos juegos terminados aparece un desafío.
@@ -103,9 +103,9 @@ async function sentenceQuestions(n) {
 
 // Palabras de las unidades que ya empezó; si no empezó ninguna, de la primera.
 async function wordQuestions(n) {
-  const { units } = await api('/api/book');
+  const { units } = await getBook();
   const seen = new Set(Object.keys(store.current.words || {}).map((k) => k.split(':')[0]));
-  const mine = units.filter((u) => seen.has(String(u.n)));
+  const mine = units.filter((u) => seen.has(u.key));
   const pool = (mine.length ? mine : units.slice(0, 1)).flatMap((u) => u.words.map((w) => ({ u, w })));
   return shuffle(pool).slice(0, n).map(({ u, w }, i) => wordQuestion(u, w, ['choose', 'sentence', 'write'][i % 3]));
 }
