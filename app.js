@@ -64,8 +64,8 @@ export function createApp() {
       title: book.title,
       grade: book.grade,
       grades: books.map((b) => b.grade),
-      units: book.units.map(({ n, key, id, page, emoji, title, topic, words, grammar, reading, testId }) => ({
-        n, key, id, page, emoji, title, topic, words, testId, readingId: reading.id, grammarIds: grammar.map((g) => g.id),
+      units: book.units.map(({ n, key, id, label, page, emoji, title, topic, words, grammar, reading, testId }) => ({
+        n, key, id, label, page, emoji, title, topic, words, testId, readingId: reading.id, grammarIds: grammar.map((g) => g.id),
       })),
     });
   });

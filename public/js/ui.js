@@ -18,7 +18,29 @@ const AVATAR_IMAGES = {
   '🐺': 'lobo', '🐬': 'delfin', '🦈': 'tiburon', '🦖': 'dinosaurio', '🤖': 'robot', '👽': 'alien',
   '🧚': 'hada', '🥷': 'ninja', '🧙': 'mago', '🐲': 'dragon', '👑': 'corona',
 };
-export const avatarHtml = (a) => (AVATAR_IMAGES[a] ? `<img class="avatar-img" src="/img/avatars/${AVATAR_IMAGES[a]}.webp" alt="${a}">` : esc(a));
+// Los que no tienen emoji se guardan con el nombre de su archivo.
+const AVATAR_NAMES = {
+  'perro-dj': 'Perro DJ',
+  'gato-lentes': 'Gato con lentes',
+  'tortuga-aviadora': 'Tortuga aviadora',
+  'buho-lector': 'Búho lector',
+  'loro-pirata': 'Loro pirata',
+  'lobo-guardian': 'Lobo guardián',
+  'capibara': 'Capibara',
+  'tiburon-rapero': 'Tiburón rapero',
+  'dino-explorador': 'Dino explorador',
+  'robot-saludo': 'Robot amigo',
+  'alien-viajero': 'Alien viajero',
+  'gato-astronauta': 'Gato astronauta',
+  'ninja-accion': 'Ninja en acción',
+  'mago-aprendiz': 'Aprendiz de mago',
+  'dragon-guardian': 'Dragón guardián',
+};
+export const avatarName = (a) => AVATAR_NAMES[a] || a;
+export function avatarHtml(a) {
+  const file = AVATAR_NAMES[a] ? a : AVATAR_IMAGES[a];
+  return file ? `<img class="avatar-img" src="/img/avatars/${file}.webp" alt="${esc(avatarName(a))}">` : esc(a);
+}
 
 const cache = new Map();
 export async function api(path) {

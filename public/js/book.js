@@ -59,7 +59,7 @@ export async function bookView() {
       <div class="tabs" role="group" aria-label="Elegí tu grado">
         ${book.grades.map((g) => `<button class="btn btn-small ${g === book.grade ? 'btn-primary' : ''}" data-grade="${g}" aria-pressed="${g === book.grade}">${g}.º grado</button>`).join('')}
       </div>
-      <p class="lead">Practicá lo que ves en ${esc(book.title)}. Elegí la unidad que estás viendo en clase.</p>
+      <p class="lead">Elegí la unidad que estás viendo en clase.</p>
       ${hard.length ? `<p><button class="btn btn-primary" id="review">🔁 Repasar las que me costaron (${hard.length})</button></p>` : ''}
       <div class="tiles">
         ${book.units.map((u) => {
@@ -67,7 +67,7 @@ export async function bookView() {
           return `
           <a class="tile" href="#/book/${u.key}">
             <span class="tile-emoji">${u.emoji}</span>
-            <small class="tag">Unit ${u.n} · pág. ${u.page}</small>
+            <small class="tag">${u.label}${u.page ? ` · pág. ${u.page}` : ''}</small>
             <b lang="en">${esc(u.title)}</b>
             <span>${esc(u.topic)}</span>
             <div class="bar tile-bar" role="img" aria-label="Avance ${pct}%"><span style="width:${pct}%"></span></div>
@@ -113,7 +113,7 @@ export async function unitView(n) {
     <section>
       <a href="#/book" class="link-back">← Mi libro</a>
       <h1 class="page-title">${u.emoji} <span lang="en">${esc(u.title)}</span></h1>
-      <p class="lead">Unit ${u.n} · página ${u.page} del libro · ${esc(u.topic)}</p>
+      <p class="lead">${u.label}${u.page ? ` · página ${u.page} del libro` : ''} · ${esc(u.topic)}</p>
 
       <h2 class="section-title">1. Palabras <small class="muted">(${learned} de ${u.words.length} aprendidas${pending ? ` · ${pending} para repasar` : ''})</small></h2>
       <div class="groups">
@@ -236,7 +236,7 @@ function flashcards(u) {
       <section class="quiz">
         <div class="quiz-head">
           <a href="${back}" class="link-back" id="quit">← Salir</a>
-          <h1 class="quiz-title">Tarjetas · Unit ${u.n}</h1>
+          <h1 class="quiz-title">Tarjetas · ${u.label}</h1>
           <div class="counter">Quedan ${pile.length}</div>
         </div>
         <div class="bar"><span style="width:${((total - pile.length) / total) * 100}%"></span></div>
@@ -275,7 +275,7 @@ export async function bookGrammar(n, i) {
   const u = await getUnit(n);
   const g = u.grammar[i - 1];
   if (!g) { location.hash = `#/book/${n}`; return; }
-  tipsView({ back: `#/book/${u.key}`, backLabel: `Unit ${u.n}`, title: `${g.emoji} ${g.title}`, subtitle: g.subtitle, tips: g.tips, count: g.exercises.length },
+  tipsView({ back: `#/book/${u.key}`, backLabel: `${u.label}`, title: `${g.emoji} ${g.title}`, subtitle: g.subtitle, tips: g.tips, count: g.exercises.length },
     () => startExercises(g.title, `#/book/${u.key}`, g.id, g.exercises));
 }
 
@@ -311,7 +311,7 @@ export async function bookReading(n) {
   const r = u.reading;
   render(`
     <section class="narrow">
-      <a href="#/book/${u.key}" class="link-back">← Unit ${u.n}</a>
+      <a href="#/book/${u.key}" class="link-back">← ${u.label}</a>
       <h1 class="page-title" lang="en">📖 ${esc(r.title)}</h1>
       <p class="lead">Leelo con calma. En las preguntas vas a poder volver a mirarlo.</p>
       <div class="card reading" lang="en">${r.text.map((t) => `<p>${esc(t)}</p>`).join('')}</div>
@@ -335,7 +335,7 @@ function startTest(u) {
   const words = pickWords(u, 6).map((w, i) => wordQuestion(u, w, ['choose', 'sentence', isKids() ? 'choose' : 'write'][i % 3]));
   const grammar = u.grammar.flatMap((g) => shuffle(g.exercises).slice(0, 3).map(toQuestion));
   runQuiz({
-    title: `Prueba · Unit ${u.n}`,
+    title: `Prueba · ${u.label}`,
     back: `#/book/${u.key}`,
     questions: shuffle([...words, ...grammar]),
     onFinish: ({ pct }) => store.recordLesson(u.testId, pct),
@@ -353,7 +353,7 @@ function startActivity(u, id) {
 
   if (id === 'crossword') return crosswordGame(u, lessonId);
   if (id === 'sounds') {
-    return tipsView({ back, backLabel: `Unit ${u.n}`, title: `👂 ${a.sounds.title}`, subtitle: 'Sonidos y escritura', tips: a.sounds.tips, count: a.sounds.exercises.length },
+    return tipsView({ back, backLabel: `${u.label}`, title: `👂 ${a.sounds.title}`, subtitle: 'Sonidos y escritura', tips: a.sounds.tips, count: a.sounds.exercises.length },
       () => startExercises(a.sounds.title, back, lessonId, a.sounds.exercises));
   }
 
@@ -440,7 +440,7 @@ function crosswordGame(u, lessonId) {
     <section class="quiz">
       <div class="quiz-head">
         <a href="#/book/${u.key}" class="link-back" id="quit">← Salir</a>
-        <h1 class="quiz-title">Crucigrama · Unit ${u.n}</h1>
+        <h1 class="quiz-title">Crucigrama · ${u.label}</h1>
         <div class="counter" id="cw-count">0 / ${cw.entries.length}</div>
       </div>
       <div class="card">

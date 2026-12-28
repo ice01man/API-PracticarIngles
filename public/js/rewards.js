@@ -1,7 +1,7 @@
 // rewards.js
 // Desafíos sorpresa, monedas, avatares, premios de la familia y logros.
 
-import { $, $$, api, avatarHtml, esc, isKids, modal, render, renderTopbar, toast } from './ui.js';
+import { $, $$, api, avatarHtml, avatarName, esc, isKids, modal, render, renderTopbar, toast } from './ui.js';
 import { runQuiz } from './quiz.js';
 import { shuffle } from './answers.js';
 import { sfx } from './sound.js';
@@ -21,7 +21,11 @@ export const AVATARS = ['🦊', '🐼', '🦁', '🐸', '🐙', '🦄', '🐯', 
 const SHOP = [
   ['🐶', 2], ['🐱', 2], ['🐢', 3], ['🦉', 3], ['🦋', 3], ['🦜', 3], ['🐺', 4], ['🐬', 4], ['🦈', 5],
   ['🦖', 5], ['🤖', 6], ['👽', 6], ['🧚', 7], ['🧜‍♀️', 7], ['🥷', 8], ['🧙', 8], ['🐲', 10], ['👑', 12],
-];
+  ['perro-dj', 4], ['gato-lentes', 4], ['tortuga-aviadora', 4], ['buho-lector', 4],
+  ['loro-pirata', 5], ['lobo-guardian', 5], ['capibara', 6], ['tiburon-rapero', 6],
+  ['dino-explorador', 6], ['robot-saludo', 7], ['alien-viajero', 7], ['gato-astronauta', 9],
+  ['ninja-accion', 9], ['mago-aprendiz', 9], ['dragon-guardian', 11],
+].sort((a, b) => a[1] - b[1]);
 
 const THEMES = [
   { id: 'verbs', emoji: '🦸', name: 'Verbos irregulares' },
@@ -158,12 +162,12 @@ export async function rewardsView() {
 
       <h2 class="section-title">Mi avatar</h2>
       <div class="shop">
-        ${owned.map((a) => `<button class="shop-item ${a === p.avatar ? 'on' : ''}" data-use="${a}" aria-pressed="${a === p.avatar}" aria-label="Usar ${a}"><span>${avatarHtml(a)}</span></button>`).join('')}
+        ${owned.map((a) => `<button class="shop-item ${a === p.avatar ? 'on' : ''}" data-use="${a}" aria-pressed="${a === p.avatar}" aria-label="Usar ${avatarName(a)}"><span>${avatarHtml(a)}</span></button>`).join('')}
       </div>
       ${forSale.length ? `
         <h2 class="section-title">Avatares para comprar</h2>
         <div class="shop">
-          ${forSale.map(([a, cost]) => `<button class="shop-item ${coins() < cost ? 'locked' : ''}" data-buy="${a}" data-cost="${cost}" aria-label="Comprar ${a} por ${cost} monedas"><span>${avatarHtml(a)}</span><small>🪙 ${cost}</small></button>`).join('')}
+          ${forSale.map(([a, cost]) => `<button class="shop-item ${coins() < cost ? 'locked' : ''}" data-buy="${a}" data-cost="${cost}" aria-label="Comprar ${avatarName(a)} por ${cost} monedas"><span>${avatarHtml(a)}</span><small>🪙 ${cost}</small></button>`).join('')}
         </div>` : ''}
 
       <h2 class="section-title">Logros <small class="muted">(${ACHIEVEMENTS.filter((a) => p.achievements?.[a.id]).length} de ${ACHIEVEMENTS.length})</small></h2>
@@ -179,7 +183,7 @@ export async function rewardsView() {
   $$('[data-buy]').forEach((b) => {
     b.onclick = () => {
       const cost = Number(b.dataset.cost);
-      if (coins() < cost) { toast(`Te faltan 🪙 ${cost - coins()} para ${b.dataset.buy}`); return; }
+      if (coins() < cost) { toast(`Te faltan 🪙 ${cost - coins()} para ${avatarName(b.dataset.buy)}`); return; }
       modal('¿Lo comprás?', `<p class="challenge-emoji">${avatarHtml(b.dataset.buy)}</p><p>Cuesta 🪙 ${cost}. Después te quedan 🪙 ${coins() - cost}.</p>`, [
         { label: 'Cancelar' },
         { label: 'Comprar', primary: true, onClick: () => { if (store.buyAvatar(b.dataset.buy, cost)) { sfx.win(); rewardsView(); } } },
